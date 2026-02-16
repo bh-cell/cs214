@@ -72,6 +72,7 @@ void* mymalloc (size_t size, char *file, int line) {
         current = (header_t*) ((char*)current + current->size); // next chunk
     }
 
+    printf("malloc: Unable to allocate %d bytes (%s:%d)", requested_size, file, line);
     return NULL;
 }
 
@@ -81,24 +82,24 @@ void myfree (void *ptr, char *file, int line) {
         return;
     }
 
-    char *curr = heap.bytes;
-    header_t *block = NULL;
+    header_t *current = (header_t *) heap.bytes;
+    int match = 0; // 1 if match, 0 if no match
 
-    while(curr != NULL) {
-        header_t *temp = (header_t *) curr;
+    while((char*)current < heap.bytes + MEMLENGTH) {
+        char *payload = current + sizeof(header_t);
 
-        if(curr == ptr) {
-            block = ptr;
+        if(payload == ptr) {
+            match = 1;
             break;
         }
 
-        curr += temp->size + sizeof(header_t);
+        current = (header_t*) ((char*)current + current->size); // next chunk
     }
 
-    if(block == NULL || block->allocated == 0) {
+    if(match == 0 || ((header_t *) ptr)->allocated == 0) {
         printf("free: Inappropriate pointer (%s:%d)", file, line);
-        return;
+        return exit(2);
     }
     
-    block->allocated = 0;
+    ((header_t *) ptr)->allocated = 0;
 }
