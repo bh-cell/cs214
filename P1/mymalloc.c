@@ -39,7 +39,10 @@ size_t align_size (size_t size) {
 }
 
 void* mymalloc (size_t size, char *file, int line) {
-    if (size == 0) return NULL;
+    if (size == 0) {
+        printf("malloc: Unable to allocate %d bytes (%s:%d)", size, file, line);
+        return NULL;
+    } 
 
     if (INIT == 0) initialize();
     
