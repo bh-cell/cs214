@@ -16,27 +16,39 @@ typedef struct {
     int allocated; // 1 allocated, 0 free 
 } header_t;
 
+void leak_detector(void);
+
 void initialize() {
 
     header_t *ptr = (header_t*) heap.bytes;
     ptr->size = MEMLENGTH;
     ptr->allocated = 0;
     INIT = 1;
-    // atexit(leak_detector);
+    atexit(leak_detector);
 
 }
 
-// void leak_detector(){}
+void leak_detector(){
+    header_t *current = (header_t*) heap.bytes;
+    int leaked_objects = 0;
+    int leaked_bytes = 0;
 
+    while ((char*) current < heap.bytes + MEMLENGTH) {
+        if (current->allocated == 1) {
+            leaked_objects++;
+            leaked_bytes += (current->size - sizeof(header_t));
+        }
 
-// size_t align_size (size_t size) {
-//     size_t alignment = sizeof(double);
-//     size_t remainder = size % alignment;
+        current = (header_t*) ((char*)current + current->size);
+    }
 
-//     if (remainder == 0) return size;
+    if (leaked_objects) {
+        printf("mymalloc: %d bytes leaked in %d objects.\n", leaked_bytes, leaked_objects);
+        return;
+    }
     
-//     return size + (alignment - remainder);
-// }
+}
+
 
 void* mymalloc (size_t size, char *file, int line) {
     if (size == 0) {
@@ -108,7 +120,7 @@ void myfree (void *ptr, char *file, int line) {
 
     if(match == 0 || current->allocated == 0) {
         printf("free: Inappropriate pointer (%s:%d)\n", file, line);
-        return exit(2);
+        exit(2);
     }
     
     current->allocated = 0;
