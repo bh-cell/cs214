@@ -99,9 +99,11 @@ void* mymalloc (size_t size, char *file, int line) {
 }
 
 void myfree (void *ptr, char *file, int line) {
+    if (INIT == 0) initialize();
+
     if(ptr == NULL) {
         printf("free: Inappropriate pointer (%s:%d)\n", file, line);
-        return;
+        return exit(2);
     }
 
     header_t *current = (header_t *) heap.bytes;
@@ -120,7 +122,7 @@ void myfree (void *ptr, char *file, int line) {
 
     if(match == 0 || current->allocated == 0) {
         printf("free: Inappropriate pointer (%s:%d)\n", file, line);
-        exit(2);
+        return exit(2);
     }
     
     current->allocated = 0;
