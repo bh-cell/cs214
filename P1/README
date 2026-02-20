@@ -4,22 +4,25 @@ Brandon worked on the myfree and coalescing implementation with relevant test ca
 Zahir worked on the mymalloc and leak detector implementation with relevant test cases.
 
 Tests involve checking the following:
-If mymalloc allocated the correct number of bytes in the heap and returned a pointer to that memory location.
-If free deallocated the appropiate memory and could be reused by malloc.
-If the pointer passed in free was a valid pointer from malloc.
-If the pointer passed in free was a pointer to the start of the chunk.
-If the pointer passed in free was not already freed previously. 
-If coalescing worked appropiately by combining adjacent freed chunks from malloc.
-If the leak detector appropiately detects whether there is still allocated memory in the heap after a program terminates.
+1. If mymalloc allocated the correct number of bytes in the heap and returned 
+   a pointer to that memory location.
+2. If free deallocated the appropiate memory and could be reused by malloc.
+3. If the pointer passed in free was a valid pointer from malloc.
+4. If the pointer passed in free was a pointer to the start of the chunk.
+5. If the pointer passed in free was not already freed previously. 
+6. If coalescing worked appropiately by combining adjacent freed chunks from malloc.
+7. If the leak detector appropiately detects whether there is still allocated memory 
+   in the heap after a program terminates.
 
-Test file can be run using "./test #" with the appropiate number for each specific test case or no argument 
-for a sample program that allocates large memory chunks, fills them with distinct bytes, and frees chunks if needed.
-./test 1 checks if free deallocated a malloc chunk for reuse by malloc again.
-./test 2 checks if free prints an error when using a pointer not from malloc.
-./test 3 checks if free prints an error when using a pointer not at the start of a malloc chunk.
-./test 4 checks if free prints an error when attempting to free a pointer already freed.
-./test 5 checks coalescing by allocating 4 chunks that fill the heap, freeing them, and seeing if malloc 
-can allocate a chunk of the entire heap.
-./test with no arguments or an argument besides numbers listed above runs a test program that mallocs memory, 
-assigns objects to the allocated memory, checks if the appropiate objects are in each expected allocated memory chunk,
-frees all allocated memory depending on a leak variable, and prints the number of incorrect allocated bytes.
+Test file can be run using "./test #" with the appropiate number for each test case or 
+no argument for a sample program that allocates large memory chunks, fills them with 
+distinct bytes, and frees chunks if needed.
+1. ./test 1 checks if free deallocated a malloc chunk for reuse by malloc again.
+2. ./test 2 checks if free prints an error when using a pointer not from malloc.
+3. ./test 3 checks if free prints an error when using a pointer not at the start of a malloc chunk.
+4. ./test 4 checks if free prints an error when attempting to free a pointer already freed.
+5. ./test 5 checks coalescing by allocating 4 chunks that fill the heap, freeing them, and seeing if malloc 
+   can allocate a chunk of the entire heap.
+6. ./test with no arguments or an argument besides numbers listed above runs a test program that mallocs memory, 
+   assigns objects to the allocated memory, checks if the appropiate objects are in each expected allocated memory chunk,
+   frees all allocated memory depending on a leak variable, and prints the number of incorrect allocated bytes.
