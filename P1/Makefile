@@ -1,9 +1,9 @@
 CC = gcc
 CFLAGS = -g -std=c99 -Wall -fsanitize=address,undefined
 
-all: test stress
+all: test memgrind
 
-stress: memgrind.o mymalloc.o
+memgrind: memgrind.o mymalloc.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: memtest.o mymalloc.o
@@ -19,4 +19,4 @@ mymalloc.o: mymalloc.c mymalloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o test stress
+	rm -f *.o test memgrind
