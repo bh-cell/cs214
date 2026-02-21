@@ -13,7 +13,20 @@ traversal was also performed with two pointers to adjacent chunks: current and n
 chunks were deallocated, then next's size was added to current's size to coalesce the blocks. This was repeated
 until current or next pointed outside the heap.
 
+
 Zahir worked on the mymalloc and leak detector implementation with relevant test cases.
+
+mymalloc implements a first-fit allocator over a fixed 4096-byte heap using an implicit free list. The heap is initialized
+on first use as one large free chunk. Requested size is rounded up to the nearest multiple of 8 for alignment. Each individual
+chunk contains a header storing its total size and allocation status. The heap is traversed linearly to find the first free
+block large enough for requested size. If possible, the block is split into an allocated block and a remaining free block. 
+A pointer to the payload is returned to the client. If no suitable block is found, the program returns NULL and an error message
+is printed to stderr.
+
+leak detector linearly traverses through all chunks of the heap and checks if the metadata claims that the chunk is unallocated.
+If it is allocated, the leaked_objects counter and leaked_bytes variable is incremented. Relevant data is returned if leaked 
+objects are found.
+
 
 Tests involve checking the following:
 1. If mymalloc allocated the correct number of bytes in the heap and returned 
@@ -23,12 +36,13 @@ Tests involve checking the following:
 4. If the pointer passed in free was a pointer to the start of the chunk.
 5. If the pointer passed in free was not already freed previously. 
 6. If coalescing worked appropiately by combining adjacent freed chunks from malloc.
-7. If the leak detector appropiately detects whether there is still allocated memory 
+leaky 6. If the leak detector appropiately detects whether there is still allocated memory 
    in the heap after a program terminates.
+7. If mymalloc properly detects if it cannot find a large enough free chunk
 
-Test file can be run using "./test #" with the appropiate number for each test case or 
-no argument for a sample program that allocates large memory chunks, fills them with 
-distinct bytes, and frees chunks if needed.
+
+Test file can be run using "./test #" with the appropiate number for each test case
+
 1. ./test 1 checks if free deallocated a malloc chunk for reuse by malloc again.
 2. ./test 2 checks if free prints an error when using a pointer not from malloc.
 3. ./test 3 checks if free prints an error when using a pointer not at the start of a malloc chunk.
@@ -38,3 +52,6 @@ distinct bytes, and frees chunks if needed.
 6. ./test 6 runs a test program that mallocs memory, assigns objects to the allocated memory, checks if 
    the appropiate objects are in each expected allocated memory chunk, frees all allocated memory depending 
    on a leak variable, and prints the number of incorrect allocated bytes.
+leaky 6. ./leakymemtest 6 runs test #6, but deliberately leaks memory to test if leaked objects are detected and reported
+7. ./test 7 tests for case in which mymalloc cannot find a large enough free chunk to fulfil the request 
+   and prints a message to standard error

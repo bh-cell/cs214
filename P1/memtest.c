@@ -24,6 +24,8 @@ void test_2(void);
 void test_3(void);
 void test_4(void);
 void test_5(void);
+void test_6(void);
+void test_7(void);
 
 int 
 main (int argc, char **argv)
@@ -49,6 +51,13 @@ main (int argc, char **argv)
 		case 5: 
 			test_5();
 			break;
+		case 6:
+			test_6();
+			break;
+		case 7:
+			test_7();
+			break;
+
 	}
 	
 	return EXIT_SUCCESS;
@@ -65,19 +74,19 @@ void test_1() {
 
 void test_2() {
 	int x;
-	free(&x); // "free: Inappropriate pointer (memtest.c:40)" due to address not from malloc()
+	free(&x); // "free: Inappropriate pointer (memtest.c:78)" due to address not from malloc()
 }
 
 void test_3() {
 	int *l = malloc(sizeof(int)*2);
-	free(l + 1); // "free: Inappropriate pointer (memtest.c:44)" due to address not at start of a chunk
+	free(l + 1); // "free: Inappropriate pointer (memtest.c:83)" due to address not at start of a chunk
 }
 
 void test_4() {
 	int *p = malloc(sizeof(int)*100);
 	int *q = p;
 	free(p);
-	free(q); // "free: Inappropriate pointer (memtest.c:50)" due to double free
+	free(q); // "free: Inappropriate pointer (memtest.c:90)" due to double free
 }
 
 void test_5() {
@@ -95,4 +104,64 @@ void test_5() {
 		free(e);
 	}
 	else printf("Coalesce fails\n");
+}
+
+void test_6() {
+
+	char *obj[OBJECTS];
+	int errors = 0;
+
+	// fill memory with objects
+	for (int i = 0; i < OBJECTS; i++) {
+		obj[i] = malloc (OBJSIZE);
+		if (obj[i] == NULL) {
+		    printf ("Unable to allocate object %d\n", i);
+		    exit (EXIT_FAILURE);
+		}
+	}
+
+	// fill each object with distinct bytes
+	for (int i = 0; i < OBJECTS; i++) {
+		memset (obj[i], i, OBJSIZE);
+	}
+
+	// check that all objects contain the correct bytes
+	for (int i = 0; i < OBJECTS; i++) {
+		for (int j = 0; j < OBJSIZE; j++) {
+			if (obj[i][j] != i) {
+				errors++;
+				printf ("Object %d byte %d incorrect: %d\n", i, j, obj[i][j]);
+			}
+		}
+	}
+
+	// on/off depending on LEAK macro
+	if (!LEAK) {
+	    for (int i = 0; i < OBJECTS; i++) {
+			free (obj[i]);
+	    }
+
+	}
+
+	printf("%d incorrect bytes\n", errors);
+}
+
+
+void test_7() {
+
+	const int SIZE = 1024;
+
+	char *obj1 = malloc(SIZE);
+	char *obj2 = malloc(SIZE);
+	char *obj3 = malloc(SIZE);
+	char *obj4 = malloc(SIZE); // malloc: Unable to allocate 1024 bytes (memtest.c:158)
+
+	free(obj1);
+	free(obj2);
+	free(obj3);
+	// obj 4 should not get allocated, so no need to free memory;
+
+	if (obj4 == NULL) printf("successful: malloc returns NULL.\n");
+	else printf("unsuccessful: malloc doesn't return NULL.\n");
+	
 }

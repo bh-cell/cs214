@@ -9,6 +9,12 @@ memgrind: memgrind.o mymalloc.o
 test: memtest.o mymalloc.o
 	$(CC) $(CFLAGS) $^ -o $@
 
+leakymemtest: memtest_leak.o mymalloc.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+memtest_leak.o: memtest.c mymalloc.h
+	$(CC) $(CFLAGS) -DLEAK -c $< -o $@
+
 memgrind.o: memgrind.c mymalloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -19,4 +25,4 @@ mymalloc.o: mymalloc.c mymalloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o test memgrind
+	rm -f *.o test memgrind leakymemtest

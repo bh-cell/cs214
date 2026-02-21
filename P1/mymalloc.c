@@ -52,7 +52,7 @@ void leak_detector(){
 
 void* mymalloc (size_t size, char *file, int line) {
     if (size == 0) {
-        printf("malloc: Unable to allocate %d bytes (%s:%d)\n", (int) size, file, line);
+        fprintf(stderr, "malloc: Unable to allocate %d bytes (%s:%d)\n", (int) size, file, line);
         return NULL;
     } 
 
@@ -86,7 +86,7 @@ void* mymalloc (size_t size, char *file, int line) {
         current = (header_t*) ((char*)current + current->size); // next chunk
     }
 
-    printf("malloc: Unable to allocate %d bytes (%s:%d)\n", (int) requested_size, file, line);
+    fprintf(stderr, "malloc: Unable to allocate %d bytes (%s:%d)\n", (int) size, file, line);
     return NULL;
 }
 
