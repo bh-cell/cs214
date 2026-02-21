@@ -83,15 +83,26 @@ main (int argc, char **argv)
         for (int n = 0; n < OBJECTNUM; n++) {
             int r3 = rand();
             if(r3 % 2 == 0) weird_sum += *(z[n]);
-            else if (r3 % 3 == 0) weird_sum -= *(z[n]);
+            else if (r3 % 3 == 0) {
+                weird_sum -= *(z[n]);
+                free(z[n]);
+                z[n] = malloc(r3 % 16);
+            }
             else {
                 free(z[n]);
-                z[n] = NULL;
+                z[n] = malloc(sizeof(int) * (r3 % 100));
+                if(z[n] != NULL) {
+                    free(z[n]);
+                    z[n] = NULL;
+                }
             }
         }
 
         for(int n = 0; n < OBJECTNUM; n++) {
-            if(z[n] != NULL) free(z[n]);
+            if(z[n] != NULL) { 
+                free(z[n]);
+                z[n] = NULL;
+            }
         }
 
         // task 5
