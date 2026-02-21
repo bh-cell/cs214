@@ -9,6 +9,12 @@
 #define OBJECTNUM 120
 #define MEMLENGTH 4096
 
+// node for task 5
+typedef struct Node {
+    int data;
+    struct Node *next;
+} Node;
+
 int 
 main (int argc, char **argv)
 {
@@ -106,6 +112,66 @@ main (int argc, char **argv)
         }
 
         // task 5
+        Node *head = NULL;
+        Node *curr = NULL;
+
+        // allocating nodes into a linked list
+        for (int i = 0; i < OBJECTNUM; i++) {
+             Node *new_node = malloc(sizeof(Node));
+            if (!new_node) {
+                printf("Allocation failed at node %d\n", i);
+                exit(EXIT_FAILURE);
+            }
+            new_node->data = i;
+            new_node->next = head;
+            head = new_node;
+        }
+
+        // reversing the linked list
+        Node *prev = NULL;
+        curr = head;
+        while (curr) {
+            Node *next = curr->next;
+            curr->next = prev;
+            prev = curr;
+            curr = next;
+        }
+        head = prev;
+
+        // frees every other node
+        curr = head;
+        int list_index = 0;
+        while (curr) {
+            Node *next = curr->next;
+            if (list_index % 2 == 0) {
+                free(curr);
+            }
+            curr = next;
+            list_index++;
+        }
+
+        // allocates new nodes to the newly freed space
+        for (int i = 0; i < (OBJECTNUM/2); i++) {
+            Node *temp = malloc(sizeof(Node));
+            if (!temp) {
+                printf("Reallocation failed at %d\n", i);
+                exit(EXIT_FAILURE);
+            }
+            temp->data = i;
+            free(temp);
+        }
+
+        // frees all allocated memory
+        curr = head;
+        list_index = 0;
+        while (curr) {
+            Node *next = curr->next;
+            if (list_index % 2 != 0) {
+                free(curr);
+            }
+            curr = next;
+            list_index++;
+        }
     }
 
     // Record the end time
