@@ -64,14 +64,6 @@ void* mymalloc (size_t size, char *file, int line) {
     size_t requested_size = sizeof(header_t) + aligned_size;
 
     while ((char*)current < heap.bytes + MEMLENGTH) {
-
-        // check for chunks to coalesce
-        header_t *next = (header_t*) ((char*)current + current->size);
-        while((char *) next < heap.bytes + MEMLENGTH && current->allocated == 0 && next->allocated == 0) {
-            current->size += next->size;
-            next = (header_t*) ((char*)current + current->size);
-        }
-
         if (current->allocated == 0 && current->size >= requested_size) {
             size_t remainder = current->size - requested_size;
             size_t enough_space = sizeof(header_t) + alignment;
@@ -126,4 +118,12 @@ void myfree (void *ptr, char *file, int line) {
     }
     
     current->allocated = 0;
+
+    // check for chunks to coalesce
+    current = (header_t *) heap.bytes;
+    header_t *next = (header_t*) ((char*)current + current->size);
+    while((char *) next < heap.bytes + MEMLENGTH && current->allocated == 0 && next->allocated == 0) {
+        current->size += next->size;
+        next = (header_t*) ((char*)current + current->size);
+    }
 }
