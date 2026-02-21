@@ -1,6 +1,18 @@
 Authors: Brandon Huang (bh626) and Zahir Rivas (zr131)
 
 Brandon worked on the myfree and coalescing implementation with relevant test cases.
+
+myfree was implemented with by starting from the first byte of heap and then doing a "linked list" traversal 
+by adding the size of each chunk to the current pointer to get to the next chunk header. This was continued
+until the pointer passed in myfree matched a pointer pointing to the heap or the current pointer was out of
+the heap. Then, the pointer is checked if it matches a pointer on the heap or has not been freed already, and 
+marks the chunk for deallocation if these two conditions are satisified or prints an error if not.
+
+Coalescing was implemented in the myfree method after the free logic was complete. A similar "linked list" 
+traversal was also performed with two pointers to adjacent chunks: current and next. If current's and next's
+chunks were deallocated, then next's size was added to current's size to coalesce the blocks. This was repeated
+until current or next pointed outside the heap.
+
 Zahir worked on the mymalloc and leak detector implementation with relevant test cases.
 
 Tests involve checking the following:
@@ -23,6 +35,6 @@ distinct bytes, and frees chunks if needed.
 4. ./test 4 checks if free prints an error when attempting to free a pointer already freed.
 5. ./test 5 checks coalescing by allocating 4 chunks that fill the heap, freeing them, and seeing if malloc 
    can allocate a chunk of the entire heap.
-6. ./test with no arguments or an argument besides numbers listed above runs a test program that mallocs memory, 
-   assigns objects to the allocated memory, checks if the appropiate objects are in each expected allocated memory chunk,
-   frees all allocated memory depending on a leak variable, and prints the number of incorrect allocated bytes.
+6. ./test 6 runs a test program that mallocs memory, assigns objects to the allocated memory, checks if 
+   the appropiate objects are in each expected allocated memory chunk, frees all allocated memory depending 
+   on a leak variable, and prints the number of incorrect allocated bytes.

@@ -121,9 +121,12 @@ void myfree (void *ptr, char *file, int line) {
 
     // check for chunks to coalesce
     current = (header_t *) heap.bytes;
-    header_t *next = (header_t*) ((char*)current + current->size);
-    while((char *) next < heap.bytes + MEMLENGTH && current->allocated == 0 && next->allocated == 0) {
-        current->size += next->size;
-        next = (header_t*) ((char*)current + current->size);
+    while((char *) current < heap.bytes + MEMLENGTH) {
+        header_t *next = (header_t*) ((char*)current + current->size);
+
+        if((char *) next >= heap.bytes + MEMLENGTH) break;
+        
+        if(current->allocated == 0 && next->allocated == 0) current->size += next->size;
+        else current = next;
     }
 }
