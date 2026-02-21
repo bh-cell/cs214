@@ -7,6 +7,7 @@
 
 #define WORKAMOUNT 50
 #define OBJECTNUM 120
+#define MEMLENGTH 4096
 
 int 
 main (int argc, char **argv)
@@ -29,7 +30,7 @@ main (int argc, char **argv)
         }
 
         // task 2
-        int* q[OBJECTNUM]; 
+        char* q[OBJECTNUM]; 
         for(int j = 0; j < OBJECTNUM; j++) { 
             q[j] = malloc(sizeof(char));
         }
@@ -39,7 +40,7 @@ main (int argc, char **argv)
         }
 
         // task 3
-        int* l[OBJECTNUM];
+        char* l[OBJECTNUM];
         int index = 0;
 
         for (int k = 0; k < OBJECTNUM; k++) {
@@ -65,6 +66,33 @@ main (int argc, char **argv)
         }
 
         // task 4
+        int* z[OBJECTNUM];
+        for (int n = 0; n < OBJECTNUM; n++) {
+            int r1 = rand() % (n + 1);
+            int r2 = rand();
+            z[n] = malloc(sizeof(int));
+            if(r2 % 2 == 0) {
+                *(z[n]) = r1;
+            }
+            else {
+                *(z[n]) = r1*n;
+            }
+        }
+
+        int weird_sum = 0;
+        for (int n = 0; n < OBJECTNUM; n++) {
+            int r3 = rand();
+            if(r3 % 2 == 0) weird_sum += *(z[n]);
+            else if (r3 % 3 == 0) weird_sum -= *(z[n]);
+            else {
+                free(z[n]);
+                z[n] = NULL;
+            }
+        }
+
+        for(int n = 0; n < OBJECTNUM; n++) {
+            if(z[n] != NULL) free(z[n]);
+        }
 
         // task 5
     }
