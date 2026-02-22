@@ -99,12 +99,12 @@ void myfree (void *ptr, char *file, int line) {
     }
 
     header_t *current = (header_t *) heap.bytes;
-    int match = 0; // 1 if match, 0 if no match
+    int match = 0; // 1 if a heap pointer matches with the pointer parameter, 0 if no match
 
     while((char*)current < heap.bytes + MEMLENGTH) {
         char *payload = (char*)current + sizeof(header_t);
 
-        if(payload == ptr) { // check if the current payload pointer and the parameter pointer are the same
+        if(payload == ptr) { // check if the payload pointer and the parameter pointer are the same
             match = 1;
             break;
         }
@@ -119,7 +119,7 @@ void myfree (void *ptr, char *file, int line) {
     
     current->allocated = 0;
 
-    // check for chunks to coalesce
+    // check for chunks to coalesce throughout the heap
     current = (header_t *) heap.bytes;
     while((char *) current < heap.bytes + MEMLENGTH) {
         header_t *next = (header_t*) ((char*)current + current->size);

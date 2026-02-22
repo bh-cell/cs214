@@ -2,15 +2,15 @@ Authors: Brandon Huang (bh626) and Zahir Rivas (zr131)
 
 Brandon worked on the myfree and coalescing implementation with relevant test cases.
 
-myfree was implemented with by starting from the first byte of heap and then doing a "linked list" traversal 
-by adding the size of each chunk to the current pointer to get to the next chunk header. This was continued
-until the pointer passed in myfree matched a pointer pointing to the heap or the current pointer was out of
-the heap. Then, the pointer is checked if it matches a pointer on the heap or has not been freed already, and 
-marks the chunk for deallocation if these two conditions are satisified or prints an error if not.
+myfree was implemented with by starting from the first byte of heap and then doing a "linked list" traversal by adding the 
+size of each chunk to the current pointer to get to the next chunk header. This was continued until the pointer passed in 
+myfree matched a pointer pointing to the heap or the current pointer was out of the heap. Then, the pointer is checked if 
+it matches a pointer on the heap or has not been freed already, and marks the chunk for deallocation if these two conditions 
+are satisified or prints an error and exits with status 2 if not.
 
 Coalescing was implemented in the myfree method after the free logic was complete. A similar "linked list" 
 traversal was also performed with two pointers to adjacent chunks: current and next. If current's and next's
-chunks were deallocated, then next's size was added to current's size to coalesce the blocks. This was repeated
+chunks were deallocated, then next's size was added to current's size to coalesce the chunks. This was repeated
 until current or next pointed outside the heap.
 
 
@@ -35,13 +35,14 @@ Tests involve checking the following:
 3. If the pointer passed in free was a valid pointer from malloc.
 4. If the pointer passed in free was a pointer to the start of the chunk.
 5. If the pointer passed in free was not already freed previously. 
-6. If coalescing worked appropiately by combining adjacent freed chunks from malloc.
+6. If coalescing worked appropiately by combining adjacent freed chunks from malloc anywhere in the heap.
 leaky 6. If the leak detector appropiately detects whether there is still allocated memory 
-   in the heap after a program terminates.
+         in the heap after a program terminates.
 7. If mymalloc properly detects if it cannot find a large enough free chunk
 
 
-Test file can be run using "./test #" with the appropiate number for each test case
+Test file can be run using "./test #" with the appropiate number for each test case (1-8) after performing "make test"
+"make leakymemtest" with "./leakymemtest 6" can also be run for a leak detector test.
 
 1. ./test 1 checks if free deallocated a malloc chunk for reuse by malloc again.
 2. ./test 2 checks if free prints an error when using a pointer not from malloc.
@@ -52,6 +53,11 @@ Test file can be run using "./test #" with the appropiate number for each test c
 6. ./test 6 runs a test program that mallocs memory, assigns objects to the allocated memory, checks if 
    the appropiate objects are in each expected allocated memory chunk, frees all allocated memory depending 
    on a leak variable, and prints the number of incorrect allocated bytes.
-leaky 6. ./leakymemtest 6 runs test #6, but deliberately leaks memory to test if leaked objects are detected and reported
-7. ./test 7 tests for case in which mymalloc cannot find a large enough free chunk to fulfil the request 
+leaky 6. ./leakymemtest 6 runs test #6, but deliberately leaks memory to test if leaked objects are detected and reported.
+7. ./test 7 tests for case in which mymalloc cannot find a large enough free chunk to fulfill the request 
    and prints a message to standard error
+8. ./test 8 tests checks coalescing in the middle of the heap by allocating 4 chunks that fill the heap, freeing the last
+   two chunks, then seeing if malloc can allocate a chunk of half the heap again.
+
+The memgrind file involves timing the mymalloc.c program's efficiency to perform numerous and random calls to malloc and 
+free using arrays and linked lists.

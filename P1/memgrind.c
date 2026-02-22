@@ -30,6 +30,8 @@ main (int argc, char **argv)
     for (int i = 0; i < WORKAMOUNT; i++) {
 
         // task 1
+
+        // malloc and immediately free 120 one-byte pointers in the list
         for(int j = 0; j < OBJECTNUM; j++) { 
             int *p = malloc(sizeof(char));
             free(p);
@@ -37,10 +39,13 @@ main (int argc, char **argv)
 
         // task 2
         char* q[OBJECTNUM]; 
+
+        // malloc 120 one-byte pointers in the list
         for(int j = 0; j < OBJECTNUM; j++) { 
             q[j] = malloc(sizeof(char));
         }
 
+        // free all 120 one-byte pointers in the list
         for(int j = 0; j < OBJECTNUM; j++) { 
             free(q[j]);
         }
@@ -49,14 +54,17 @@ main (int argc, char **argv)
         char* l[OBJECTNUM];
         int index = 0;
 
+        // randomly choose between malloc and free 120 times
         for (int k = 0; k < OBJECTNUM; k++) {
             if (rand() % 2 == 0) {
+                // malloc a one byte pointer in the list
                 if (index < OBJECTNUM) {
                     l[index] = malloc(sizeof(char));
                     index++;
                 }
             } 
             else {
+                // free a random pointer in the list if any pointers
                 if (index > 0) {
                     int rIndex = rand() % index;
                     free(l[rIndex]);
@@ -73,6 +81,8 @@ main (int argc, char **argv)
 
         // task 4
         int* z[OBJECTNUM];
+
+        // allocate 120 random ints between 0 and n*n
         for (int n = 0; n < OBJECTNUM; n++) {
             int r1 = rand() % (n + 1);
             int r2 = rand();
@@ -86,6 +96,8 @@ main (int argc, char **argv)
         }
 
         int weird_sum = 0;
+
+        // perform random additions to a sum and arbitrary malloc and free calls
         for (int n = 0; n < OBJECTNUM; n++) {
             int r3 = rand();
             if(r3 % 2 == 0) weird_sum += *(z[n]);
@@ -104,6 +116,7 @@ main (int argc, char **argv)
             }
         }
 
+        // free the entire array list
         for(int n = 0; n < OBJECTNUM; n++) {
             if(z[n] != NULL) { 
                 free(z[n]);

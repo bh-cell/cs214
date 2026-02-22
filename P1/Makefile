@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -g -std=c99 -Wall -fsanitize=address,undefined
 
-all: test memgrind
+all: test memgrind leakymemtest
 
 memgrind: memgrind.o mymalloc.o
 	$(CC) $(CFLAGS) $^ -o $@

@@ -26,6 +26,7 @@ void test_4(void);
 void test_5(void);
 void test_6(void);
 void test_7(void);
+void test_8(void);
 
 int 
 main (int argc, char **argv)
@@ -57,6 +58,11 @@ main (int argc, char **argv)
 		case 7:
 			test_7();
 			break;
+		case 8:
+			test_8();
+			break;
+		default:
+			printf("Please specify a number 1-8 for a specific test case or 6 for leakymemtest!\n");
 
 	}
 	
@@ -164,4 +170,22 @@ void test_7() {
 	if (obj4 == NULL) printf("successful: malloc returns NULL.\n");
 	else printf("unsuccessful: malloc doesn't return NULL.\n");
 	
+}
+
+void test_8() {
+	int *a = malloc(MEMSIZE/4 - HEADERSIZE);
+	int *b = malloc(MEMSIZE/4 - HEADERSIZE);
+	int *c = malloc(MEMSIZE/4 - HEADERSIZE);
+	int *d = malloc(MEMSIZE/4 - HEADERSIZE);
+	free(c);
+	free(d);
+	int *e = malloc(MEMSIZE/2 - HEADERSIZE);
+	if(e != NULL) { 
+		printf("Coalescing works!\n");
+		free(e);
+	}
+	else printf("Coalesce fails\n");
+
+	free(a);
+	free(b);
 }
