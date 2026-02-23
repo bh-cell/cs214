@@ -1,10 +1,16 @@
 CC = gcc
 CFLAGS = -g -std=c99 -Wall -fsanitize=address,undefined
 
-all: test memgrind leakymemtest
+all: test memgrind leakymemtest realmemgrind
 
 memgrind: memgrind.o mymalloc.o
 	$(CC) $(CFLAGS) $^ -o $@
+
+realmemgrind: real_malloc_memgrind.o mymalloc.o
+	$(CC) $(CFLAGS) $^ -o $@
+
+real_malloc_memgrind.o: memgrind.c
+	$(CC) $(CFLAGS) -DREALMALLOC -c $< -o $@
 
 test: memtest.o mymalloc.o
 	$(CC) $(CFLAGS) $^ -o $@
@@ -25,4 +31,4 @@ mymalloc.o: mymalloc.c mymalloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o test memgrind leakymemtest
+	rm -f *.o test memgrind leakymemtest realmemgrind

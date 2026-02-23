@@ -61,3 +61,5 @@ leaky 6. ./leakymemtest 6 runs test #6, but deliberately leaks memory to test if
 
 The memgrind file involves timing the mymalloc.c program's efficiency to perform numerous and random calls to malloc and 
 free using arrays and linked lists.
+
+The realmemgrind file involves timing the real malloc program's efficiency to perform the same tasks in memgrind for comparison.

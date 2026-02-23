@@ -3,7 +3,10 @@
 #include <unistd.h>
 #include <string.h>
 #include <sys/time.h>
+
+#ifndef REALMALLOC
 #include "mymalloc.h"
+#endif
 
 #define WORKAMOUNT 50
 #define OBJECTNUM 120
@@ -153,13 +156,23 @@ main (int argc, char **argv)
 
         // frees every other node
         curr = head;
+        prev = NULL;
         int list_index = 0;
+
         while (curr) {
-            Node *next = curr->next;
             if (list_index % 2 == 0) {
-                free(curr);
+                Node *to_free = curr;
+
+                if (prev) prev->next = curr->next;
+                else head = curr->next;
+
+                curr = curr->next;
+                free(to_free);
+            } else {
+                prev = curr;
+                curr = curr->next;
             }
-            curr = next;
+
             list_index++;
         }
 
@@ -179,9 +192,7 @@ main (int argc, char **argv)
         list_index = 0;
         while (curr) {
             Node *next = curr->next;
-            if (list_index % 2 != 0) {
-                free(curr);
-            }
+            free(curr);
             curr = next;
             list_index++;
         }
