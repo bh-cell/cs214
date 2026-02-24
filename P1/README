@@ -43,6 +43,8 @@ leaky 6. If the leak detector appropiately detects whether there is still alloca
 
 Test file can be run using "./test #" with the appropiate number for each test case (1-8) after performing "make test"
 "make leakymemtest" with "./leakymemtest 6" can also be run for a leak detector test.
+"./realmemtest #" can be used to run the appropiate test case with the real malloc (which may print different results 
+compared to mymalloc.c)
 
 1. ./test 1 checks if free deallocated a malloc chunk for reuse by malloc again.
 2. ./test 2 checks if free prints an error when using a pointer not from malloc.
