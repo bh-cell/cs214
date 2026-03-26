@@ -2,15 +2,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include "hashTable.h"
 
-typedef struct HashNode {
-    int count;
-    char* word;
-    struct HashNode* next;
-} HashNode;
-
-static HashNode** table = NULL;
-static int table_fullness = 0, table_size = 4;
+HashNode** table = NULL;
+int table_fullness = 0, table_size = 4;
 
 int hash(char* str) {
     unsigned long long hash = 0;
@@ -67,7 +62,7 @@ void add(char* word) {
 }
 	
 
-int retrieve(char* word) {
+int retrieve_count(char* word) {
 	int key = hash(word);
 	if(table[key] != NULL) {
 		HashNode* current = table[key]; 
