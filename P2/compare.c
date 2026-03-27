@@ -69,6 +69,7 @@ int main (int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         if (stat(argv[i], &sb) < 0) {
             perror("stat");
+            fileset_free(&fs);
             return EXIT_FAILURE;
         }
 
