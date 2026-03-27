@@ -8,7 +8,7 @@ typedef struct HashNode {
 } HashNode;
 
 void add(char *word);
-void retrieve_count(char *word);
+int retrieve_count(char *word);
 void free_table();
 
 #endif
