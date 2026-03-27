@@ -4,98 +4,98 @@
 #include <math.h>
 #include "hashTable.h"
 
-HashNode** table = NULL;
-int table_fullness = 0, table_size = 4;
+#define INITIAL_SIZE 4
+#define LOAD_FACTOR 0.75
 
-int hash(char* str) {
+int hash(char* str, int size) {
     unsigned long long hash = 0;
 	int len = (int) strlen(str);
     for (int i = 0; i < len; i++)
         hash += str[i] * pow(31, len - (i + 1));
-    return hash % table_size;
+    return hash % size;
 }
 
-void resize() {
-	int old_table_size = table_size;
-	table_size *= 2;
+void ht_init(HashTable *ht) {
+    ht->size = INITIAL_SIZE;
+    ht->count = 0;
+    ht->buckets = calloc(ht->size, sizeof(HashNode *));
+}
 
-	HashNode** new_table = calloc(table_size, sizeof(HashNode*));
+
+void ht_resize(HashTable *ht) {
+	int old_table_size = ht->size;
+	HashNode **old_buckets = ht->buckets;
+
+	ht->size *= 2;
+	ht->buckets = calloc(ht->size, sizeof(HashNode *));
+
 	for(int i = 0; i < old_table_size; i++) {
-		HashNode* current = table[i];
+		HashNode* current = old_buckets[i];
 		while(current != NULL) {
 			HashNode* next = current->next;
-			int key = hash(current->word);
-			HashNode* old = new_table[key];
-			new_table[key] = current;
-			current->next = old;
-			current = next;
+
+			int key = hash(current->word, ht->size);
+			current->next = ht->buckets[key];
+            ht->buckets[key] = current;
+
+            current = next;
 		}
 	}
 
-	free(table);
-	table = new_table;
+	free(old_buckets);
 }
 
-void add(char* word) {
-	int key = hash(word);
-	HashNode* current = table[key]; 
-	HashNode* prev = NULL; 
+void ht_add_word(HashTable *ht, char* word) {
+	int key = hash(word, ht->size);
+	HashNode *current = ht->buckets[key];
 
-	while(current != NULL && strcmp(current->word, word) != 0) {
-		prev = current;
+	while(current != NULL) {
+		if(strcmp(current->word, word) == 0) {
+			current->count++;
+			return;
+		}
+
 		current = current->next;
 	}
 
-	if(current != NULL) {
-		current->count += 1;
-	} 
-	else {
-		table_fullness++;
-		HashNode* new =	malloc(sizeof(HashNode));
-		new->word = malloc(strlen(word) + 1);
-		strcpy(new->word, word);
-		new->count = 1;
-		new->next = table[key];
-		table[key]->next = new;
-		if(table_fullness >= table_size/2) resize();
-	}
+	HashNode *new_node = malloc(sizeof(HashNode));
+	new_node->word = malloc(strlen(word) + 1);
+	strcpy(new_node->word, word);
+	new_node->count = 1;
+	new_node->next = ht->buckets[key];
+	ht->buckets[key] = new_node;
+
+	ht->count++;
+
+	 if ((double)ht->count / ht->size >= LOAD_FACTOR) {
+        ht_resize(ht);
+    }
 }
 	
 
-int retrieve_count(char* word) {
-	int key = hash(word);
-	if(table[key] != NULL) {
-		HashNode* current = table[key]; 
-		while(current != NULL && strcmp(current->word, word) != 0) {
-			current = current->next;
-		}
+int ht_get_count(HashTable *ht, char* word) {
+	int key = hash(word, ht->size);
+    HashNode *current = ht->buckets[key];
 
-		if(current == NULL) {
-			return -1;
-		} 
-		else {
-			return current->count;
-		}
+    while (current != NULL) {
+        if (strcmp(current->word, word) == 0) return current->count;
+        current = current->next;
+    }
 
-	}
-	else {
-		return -1;
-	}
+    return 0;
 }
 
-void free_table() {
-	for(int i = 0; i < table_size; i++) {
-		HashNode* current = table[i];
+void ht_free(HashTable *ht) {
+	for(int i = 0; i < ht->size; i++) {
+		HashNode *current = ht->buckets[i];
 		while(current != NULL) {
-			HashNode* save = current;
-			current = current->next;
-			free(save->word);
-			save->word = NULL;
-			free(save);
-			save = NULL;
+			HashNode *next = current->next;
+            free(current->word);
+            free(current);
+            current = next;
 		}
 		
 	}
-	free(table);
-	table = NULL;
+	free(ht->buckets);
+	ht->buckets = NULL;
 }

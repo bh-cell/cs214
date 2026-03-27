@@ -1,14 +1,21 @@
-#ifndef _HASHTABLE_H
-#define _HASHTABLE_H
+#ifndef HASHTABLE_H
+#define HASHTABLE_H
 
 typedef struct HashNode {
+    char *word;
     int count;
-    char* word;
-    struct HashNode* next;
+    struct HashNode *next;
 } HashNode;
 
-void add(char *word);
-int retrieve_count(char *word);
-void free_table();
+typedef struct {
+    HashNode **buckets;
+    int size;      // number of buckets
+    int count;     // number of elements
+} HashTable;
+
+void ht_init(HashTable *ht);
+void ht_add_word(HashTable *ht, char *word);
+int ht_get(HashTable *ht, char *word);
+void ht_free(HashTable *ht);
 
 #endif
