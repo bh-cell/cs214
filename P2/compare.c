@@ -189,8 +189,8 @@ int main (int argc, char **argv) {
             for(int k = 0; k < vocab.size; k++) {
                 HashNode *current = vocab.buckets[k];
                 while(current != NULL) {
-                    double freq1 = (table1->count == 0) ? 0 : (double) ht_get(table1, current->word) / table1->count;
-                    double freq2 = (table2->count == 0) ? 0 : (double) ht_get(table2, current->word) / table2->count;
+                    double freq1 = (table1->count == 0) ? 0 : (double) ht_get_count(table1, current->word) / table1->count;
+                    double freq2 = (table2->count == 0) ? 0 : (double) ht_get_count(table2, current->word) / table2->count;
                     double meanfreq = (freq1 == 0 && freq2 == 0) ? 0 : 0.5*(freq1+freq2);
                     KLD1 += (freq1 == 0 || meanfreq == 0) ? 0 : freq1 * log2(freq1 / meanfreq);
                     KLD2 += (freq2 == 0 || meanfreq == 0) ? 0 : freq2 * log2(freq2 / meanfreq);
@@ -199,7 +199,7 @@ int main (int argc, char **argv) {
             }
 
             double JSD = sqrt(0.5*KLD1 + 0.5*KLD2);
-            double total_word_count = table1->count + table2->count;
+            // double total_word_count = table1->count + table2->count;
             printf("%.5f %s %s\n", JSD, fs.files[i], fs.files[j]);
             ht_free(&vocab);
         }

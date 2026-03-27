@@ -15,7 +15,7 @@ typedef struct {
 
 void ht_init(HashTable *ht);
 void ht_add_word(HashTable *ht, char *word);
-int ht_get(HashTable *ht, char *word);
+int ht_get_count(HashTable *ht, char *word);
 void ht_free(HashTable *ht);
 
 #endif
