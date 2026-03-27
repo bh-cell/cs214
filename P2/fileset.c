@@ -25,6 +25,7 @@ static void fileset_grow(FileSet *fs) {
 
     if (fs->files == NULL) {
         fprintf(stderr, "memory reallocation failed\n");
+        exit(EXIT_FAILURE);
     }
 }
 
@@ -33,6 +34,12 @@ void fileset_add(FileSet *fs, char *path) {
     if (fs->size == fs->capacity) fileset_grow(fs);
 
     char *new_path = malloc(strlen(path) + 1);
+
+    if (new_path == NULL) {
+        fprintf(stderr, "memory allocation failed\n");
+        exit(EXIT_FAILURE);
+    }
+
     strcpy(new_path, path);
     fs->files[fs->size] = new_path;
     fs->size++;
@@ -47,6 +54,9 @@ void fileset_free(FileSet *fs) {
     }
 
     free(fs->files);
+    fs->files = NULL;
+    fs->size = 0;
+    fs->capacity = 0;
 
 }
 
