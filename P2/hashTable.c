@@ -18,6 +18,7 @@ int hash(char* str, int size) {
 void ht_init(HashTable *ht) {
     ht->size = INITIAL_SIZE;
     ht->count = 0;
+	ht->total_word_count = 0;
     ht->buckets = calloc(ht->size, sizeof(HashNode *));
 }
 
@@ -47,6 +48,7 @@ void ht_resize(HashTable *ht) {
 
 void ht_add_word(HashTable *ht, char* word) {
 	int key = hash(word, ht->size);
+	ht->total_word_count++;
 	HashNode *current = ht->buckets[key];
 
 	while(current != NULL) {

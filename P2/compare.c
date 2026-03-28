@@ -183,11 +183,11 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
     for(int k = 0; k < vocab.size; k++) {
         HashNode *current = vocab.buckets[k];
         while(current != NULL) {
-            double freq1 = (table1->count == 0) ? 0 : (double) ht_get_count(table1, current->word) / table1->count;
-            double freq2 = (table2->count == 0) ? 0 : (double) ht_get_count(table2, current->word) / table2->count;
-            double meanfreq = (freq1 == 0 && freq2 == 0) ? 0 : 0.5*(freq1+freq2);
-            KLD1 += (freq1 == 0 || meanfreq == 0) ? 0 : freq1 * log2(freq1 / meanfreq);
-            KLD2 += (freq2 == 0 || meanfreq == 0) ? 0 : freq2 * log2(freq2 / meanfreq);
+            double freq1 = (table1->count == 0) ? 0 : (double) ht_get_count(table1, current->word) / table1->total_word_count;
+            double freq2 = (table2->count == 0) ? 0 : (double) ht_get_count(table2, current->word) / table2->total_word_count;
+            double meanfreq = 0.5*(freq1+freq2);
+            KLD1 += (freq1 == 0) ? 0 : freq1 * log2(freq1 / meanfreq);
+            KLD2 += (freq2 == 0) ? 0 : freq2 * log2(freq2 / meanfreq);
             current = current->next;
         }
     }
@@ -221,7 +221,7 @@ int main (int argc, char **argv) {
     for (int i = 0; i < file_count; i++) {
         for (int j = i + 1; j < file_count; j++) {
             double JSD = compute_jsd(&tables[i], &tables[j]);
-            printf("%.5f %s %s\n", JSD, fs.files[i], fs.files[j]);
+            printf("%.4f %s %s\n", JSD, fs.files[i], fs.files[j]);
         }
         ht_free(&tables[i]);
     }

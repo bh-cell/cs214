@@ -11,6 +11,7 @@ typedef struct {
     HashNode **buckets;
     int size;      // number of buckets
     int count;     // number of elements
+    int total_word_count;  // number of words
 } HashTable;
 
 void ht_init(HashTable *ht);
