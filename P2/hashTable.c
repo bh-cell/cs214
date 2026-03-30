@@ -22,7 +22,6 @@ void ht_init(HashTable *ht) {
     ht->buckets = calloc(ht->size, sizeof(HashNode *));
 }
 
-
 void ht_resize(HashTable *ht) {
 	int old_table_size = ht->size;
 	HashNode **old_buckets = ht->buckets;
@@ -47,8 +46,9 @@ void ht_resize(HashTable *ht) {
 }
 
 void ht_add_word(HashTable *ht, char* word) {
-	int key = hash(word, ht->size);
 	ht->total_word_count++;
+
+	int key = hash(word, ht->size);
 	HashNode *current = ht->buckets[key];
 
 	while(current != NULL) {
@@ -74,8 +74,7 @@ void ht_add_word(HashTable *ht, char* word) {
     }
 }
 	
-
-int ht_get_count(HashTable *ht, char* word) {
+int ht_get_count(HashTable *ht, char* word) { // returns the count of a specified word, and 0 if not in the table
 	int key = hash(word, ht->size);
     HashNode *current = ht->buckets[key];
 

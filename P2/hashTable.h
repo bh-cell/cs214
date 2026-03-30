@@ -10,7 +10,7 @@ typedef struct HashNode {
 typedef struct {
     HashNode **buckets;
     int size;      // number of buckets
-    int count;     // number of elements
+    int count;     // number of HashNode elements
     int total_word_count;  // number of words
 } HashTable;
 

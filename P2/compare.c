@@ -95,7 +95,7 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
     return 0;
 }
 
-void index_file (HashTable *table, const char *path) {
+void record_file_words (HashTable *table, const char *path) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         perror("open");
@@ -111,11 +111,11 @@ void index_file (HashTable *table, const char *path) {
         int start = 0;
 
         for (int pos = 0; pos < bytes; pos++) {
-            if (isspace((unsigned char)buf[pos])) {
+            if (isspace((unsigned char)buf[pos])) { // check for whitespace separating words
                 if (start < pos) {
                     word = realloc(word, len + (pos - start) + 1);
                     int wpos = len;
-                    for (int j = start; j < pos; j++) {
+                    for (int j = start; j < pos; j++) { // check if each char in the word is a letter, number, or hyphen
                         char c = tolower(buf[j]);
                         if (is_word_char(c)) word[wpos++] = c;
                     }
@@ -123,7 +123,7 @@ void index_file (HashTable *table, const char *path) {
                     len = wpos;
                     word[len] = '\0';
 
-                    if (len > 0) ht_add_word(table, word);
+                    if (len > 0) ht_add_word(table, word); // If word has valid characters, add to table
 
                     free(word);
                     word = NULL;
@@ -134,12 +134,12 @@ void index_file (HashTable *table, const char *path) {
             }
         }
 
-        if (start < bytes) {
+        if (start < bytes) { // check if buffer is full before word was finished reading
 
             word = realloc(word, len + (bytes - start) + 1);
             int wpos = len;
 
-            for (int j = start; j < bytes; j++) {
+            for (int j = start; j < bytes; j++) { // save the part of the word being read before buffer was full
                 char c = tolower(buf[j]);
                 if (is_word_char(c)) word[wpos++] = c;
             }
@@ -149,7 +149,7 @@ void index_file (HashTable *table, const char *path) {
         }
     }
 
-    if (word != NULL && len > 0) {
+    if (word != NULL && len > 0) { // Add the last word to the table since there might not be whitespace at the end, if it exists.
         ht_add_word(table, word);
         free(word);
     }
@@ -158,9 +158,10 @@ void index_file (HashTable *table, const char *path) {
 }
 
 double compute_jsd(HashTable *table1, HashTable *table2) {
-    HashTable vocab;
+    HashTable vocab; // Keep track of all words in both files
     ht_init(&vocab);
 
+    // Add all words in file 1 to vocab
     for(int k = 0; k < table1->size; k++) {
         HashNode *current = table1->buckets[k];
         while(current != NULL) {
@@ -169,7 +170,7 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
         }
     }
 
-
+    // Add all words in file 2 to vocab
     for(int k = 0; k < table2->size; k++) {
         HashNode *current = table2->buckets[k];
         while(current != NULL)  {
@@ -178,8 +179,8 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
         }
     }
 
-    double KLD1 = 0;
-    double KLD2 = 0;
+    double KLD1 = 0; // Kullbeck-Leibler Divergence for file 1
+    double KLD2 = 0; // Kullbeck-Leibler Divergence for file 2
     for(int k = 0; k < vocab.size; k++) {
         HashNode *current = vocab.buckets[k];
         while(current != NULL) {
@@ -193,9 +194,7 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
     }
 
     ht_free(&vocab);
-    return sqrt(0.5*KLD1 + 0.5*KLD2);
-
-
+    return sqrt(0.5*KLD1 + 0.5*KLD2); // Jensen-Shannon distance
 }
 
 
@@ -211,10 +210,10 @@ int main (int argc, char **argv) {
     int file_count = fs.size; 
     HashTable *tables = calloc(file_count, sizeof(HashTable));
 
-    // indexing through all files
+    // reading through all files and recording words in each file
     for (int i = 0; i < file_count; i++) {
         ht_init(&tables[i]);
-        index_file(&tables[i], fs.files[i]);
+        record_file_words(&tables[i], fs.files[i]);
     }
 
     // computing JSD between all pairs
@@ -226,7 +225,6 @@ int main (int argc, char **argv) {
         ht_free(&tables[i]);
     }
 
-    
     free(tables);
     fileset_free(&fs);
     return EXIT_SUCCESS;
