@@ -83,8 +83,6 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
             wrong_file = 1;
             continue;
         }
-
-        if (strstr(argv[i], "/.") != NULL) continue;
         
         if (S_ISREG(sb.st_mode)) {
             fileset_add(fs, argv[i]);

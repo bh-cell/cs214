@@ -5,7 +5,9 @@ Zahir worked on:
 found by recursively traversing a (valid) given directory to the analysis set.
 2. Testing expected behavior through edge cases and JSD calculations
 
-Brandon worked on reading the word frequencies of the files and calculuating the Jensen-Shannon distance.
+Brandon worked on :
+1. Reading the word frequencies of the files 
+2. Implementing formulas and logic to calculate the Jensen-Shannon distance.
 
 All .txt directories (either explicitly or implicitly) passed to the command line are processed and stored using a FileSet,
 which is just a dynamic array under the hood. The FileSet stores the current number of files stored in the list (size), and
@@ -25,14 +27,15 @@ Word frequencies were recorded using a HashTable implementation that stores buck
 index), the number of HashNodes in the table, and the total word count of the file.
 
 The record_file_words method was used to read the word frequencies for every file. This was done by using
-the open command to obtain a file descriptor to each text file recorded from the directory/file traversal
-and then using the read command in a while loop until the read command was no longer reading any bytes. White
-space was located and each char character before is checked whether it is a valid character before adding the
-word to a HashTable. There are additional if statements that checked whether the buffer is full before a word
-was finished reading and pushed the last word of the text file that might not have white space at the end.
+open() to obtain a file descriptor to each text file recorded from the directory/file traversal, and then 
+using the read command in a while loop until the read command was no longer reading any bytes. White space was 
+checked to find a word, and each char character before is checked whether it is a valid character before adding 
+the word to a HashTable (characters are case-insensitive). There are additional if statements that checked whether 
+the buffer is full before a word was finished  reading and pushed the last word of the text file that might not have 
+white space at the end.
 
 The compute_jsd method was used to calculate the Jensen-Shannon distance of each pair of files. This was done by
-creating a "vocab" HashTable to keep track of all words in the selected pair of files, and then computing word
+creating a vocab HashTable to keep track of all unique words in the selected pair of files, and then computing word
 frequencies and Kullbeck-Leibler Divergence for each word in the vocab table. Then, the Jensen-Shannon distance is
 computed for a pair of files. A nested for loop structure is used to iterate through every possible pair of files.
 
@@ -44,4 +47,4 @@ We tested our results against the writeup's small example, a mini example the pr
 and found results to match and be consistent. Through our tests, we proved that the JSD of a pair with high similary is near 0 whereas
 a pair with high dissimilarity is closer to 1. This implicitly proves that the results are always bounded between [0, 1] as well.
 
-All edge cases are accounted for (invalid file/directory name, malloc memory allocation errors, etc.).
+All edge cases are accounted for (invalid word characters, case-insensitivity, invalid file/directory name, malloc memory allocation errors, etc.).
