@@ -122,6 +122,12 @@ void record_file_words (HashTable *table, const char *path) {
             if (isspace((unsigned char)buf[pos])) { // check for whitespace separating words
                 if (start < pos) {
                     word = realloc(word, len + (pos - start) + 1);
+
+                    if(word == NULL) {
+                        fprintf(stderr, "memory allocation failed\n");
+                        exit(EXIT_FAILURE);
+                    }
+
                     int wpos = len;
                     for (int j = start; j < pos; j++) { // check if each char in the word is a letter, number, or hyphen
                         char c = tolower(buf[j]);
@@ -145,6 +151,12 @@ void record_file_words (HashTable *table, const char *path) {
         if (start < bytes) { // check if buffer is full before word was finished reading
 
             word = realloc(word, len + (bytes - start) + 1);
+
+            if(word == NULL) {
+                fprintf(stderr, "memory allocation failed\n");
+                exit(EXIT_FAILURE);
+            }
+
             int wpos = len;
 
             for (int j = start; j < bytes; j++) { // save the part of the word being read before buffer was full
