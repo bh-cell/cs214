@@ -1,8 +1,25 @@
 Authors: Brandon Huang (bh626) and Zahir Rivas (zr131)
 
-Zahir worked on
+Zahir worked on:
+1. Processing command line arguments to add either explicitly-given files provided by the user, or .txt files 
+found by recursively traversing a (valid) given directory to the analysis set.
+2. Testing expected behavior through edge cases and JSD calculations
 
 Brandon worked on reading the word frequencies of the files and calculuating the Jensen-Shannon distance.
+
+All .txt directories (either explicitly or implicitly) passed to the command line are processed and stored using a FileSet,
+which is just a dynamic array under the hood. The FileSet stores the current number of files stored in the list (size), and
+the set of files that will be processed for JSD calculations.
+
+The build_fileset method iterates through each command-line argument and calls stat to determine whether it is a regular file 
+or directory. Hidden paths (containing /.) are silently skipped. If stat fails, the error is reported immediately and a flag 
+is set so the function returns -1 after processing all arguments. Valid files are added to the FileSet directly while directories 
+are handed off to recursive_traversal, which recursively collects all .txt files within them.
+
+The recursive_traversal method walks through a directory tree starting at the path it is passed and collects all
+.txt files into the FileSet. For each entry, it skips hidden files and dotfiles ('.', '..'), recurses into subdirectories,
+and adds regular .txt files into the set to be analyzes for JSD calculations.
+
 
 Word frequencies were recorded using a HashTable implementation that stores buckets (linked list for each 
 index), the number of HashNodes in the table, and the total word count of the file.
@@ -18,3 +35,13 @@ The compute_jsd method was used to calculate the Jensen-Shannon distance of each
 creating a "vocab" HashTable to keep track of all words in the selected pair of files, and then computing word
 frequencies and Kullbeck-Leibler Divergence for each word in the vocab table. Then, the Jensen-Shannon distance is
 computed for a pair of files. A nested for loop structure is used to iterate through every possible pair of files.
+
+Testing is extensively done by creating many directories and subdirectories, and adding .txt files along with invalid files (starting with '.')
+to determine if build_fileset properly populates the FileSet. Once the FileSet is successfully populated with valid .txt files, the program
+computes the JSD of each combination of pairs (correct number of pairs created is proven by the combination formula).
+
+We tested our results against the writeup's small example, a mini example the professor demonstrated in class, along with our arbitrary examples
+and found results to match and be consistent. Through our tests, we proved that the JSD of a pair with high similary is near 0 whereas
+a pair with high dissimilarity is closer to 1. This implicitly proves that the results are always bounded between [0, 1] as well.
+
+All edge cases are accounted for (invalid file/directory name, malloc memory allocation errors, etc.).
