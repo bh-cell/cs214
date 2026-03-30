@@ -87,13 +87,15 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
         if (strstr(argv[i], "/.") != NULL) continue;
         
         if (S_ISREG(sb.st_mode)) {
+            if (!has_txt_suffix(argv[i])) continue;
+
             fileset_add(fs, argv[i]);
         }
         else if (S_ISDIR(sb.st_mode)) {
             recursive_traversal(argv[i], fs);
         }
         else {
-            fprintf(stderr, "%s: not a valid file or directory", argv[i]);
+            fprintf(stderr, "%s: not a valid file or directory\n", argv[i]);
             return -1;
         }
     }
@@ -159,8 +161,9 @@ void record_file_words (HashTable *table, const char *path) {
 
     if (word != NULL && len > 0) { // Add the last word to the table since there might not be whitespace at the end, if it exists.
         ht_add_word(table, word);
-        free(word);
     }
+
+    free(word);
 
     close(fd);
 }
@@ -208,11 +211,6 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
 
 int main (int argc, char **argv) {
 
-    if (argc < 3) {
-        fprintf(stderr, "too few arguments\n");
-        exit(EXIT_FAILURE); 
-    }
-
     FileSet fs;
     fileset_init(&fs);
 
@@ -221,6 +219,12 @@ int main (int argc, char **argv) {
     build_fileset_flag = build_fileset(&fs, argc, argv);
 
     int file_count = fs.size; 
+
+    if (file_count < 2) { // print an error if there are less than 2 files for comparison
+        fprintf(stderr, "Too few files\n");
+        exit(EXIT_FAILURE); 
+    }
+
     HashTable *tables = calloc(file_count, sizeof(HashTable));
 
     if (tables == NULL) {
