@@ -1,1 +1,20 @@
 Authors: Brandon Huang (bh626) and Zahir Rivas (zr131)
+
+Zahir worked on
+
+Brandon worked on reading the word frequencies of the files and calculuating the Jensen-Shannon distance.
+
+Word frequencies were recorded using a HashTable implementation that stores buckets (linked list for each 
+index), the number of HashNodes in the table, and the total word count of the file.
+
+The record_file_words method was used to read the word frequencies for every file. This was done by using
+the open command to obtain a file descriptor to each text file recorded from the directory/file traversal
+and then using the read command in a while loop until the read command was no longer reading any bytes. White
+space was located and each char character before is checked whether it is a valid character before adding the
+word to a HashTable. There are additional if statements that checked whether the buffer is full before a word
+was finished reading and pushed the last word of the text file that might not have white space at the end.
+
+The compute_jsd method was used to calculate the Jensen-Shannon distance of each pair of files. This was done by
+creating a "vocab" HashTable to keep track of all words in the selected pair of files, and then computing word
+frequencies and Kullbeck-Leibler Divergence for each word in the vocab table. Then, the Jensen-Shannon distance is
+computed for a pair of files. A nested for loop structure is used to iterate through every possible pair of files.

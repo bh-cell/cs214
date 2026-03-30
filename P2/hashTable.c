@@ -20,6 +20,11 @@ void ht_init(HashTable *ht) {
     ht->count = 0;
 	ht->total_word_count = 0;
     ht->buckets = calloc(ht->size, sizeof(HashNode *));
+
+	if(ht->buckets == NULL) {
+		fprintf(stderr, "memory reallocation failed\n");
+        exit(EXIT_FAILURE);
+	}
 }
 
 void ht_resize(HashTable *ht) {
@@ -28,6 +33,11 @@ void ht_resize(HashTable *ht) {
 
 	ht->size *= 2;
 	ht->buckets = calloc(ht->size, sizeof(HashNode *));
+
+	if(ht->buckets == NULL) {
+		fprintf(stderr, "memory reallocation failed\n");
+        exit(EXIT_FAILURE);
+	}
 
 	for(int i = 0; i < old_table_size; i++) {
 		HashNode* current = old_buckets[i];
@@ -61,7 +71,19 @@ void ht_add_word(HashTable *ht, char* word) {
 	}
 
 	HashNode *new_node = malloc(sizeof(HashNode));
+
+	if(new_node == NULL) {
+		fprintf(stderr, "memory reallocation failed\n");
+        exit(EXIT_FAILURE);
+	}
+
 	new_node->word = malloc(strlen(word) + 1);
+
+	if(new_node->word == NULL) {
+		fprintf(stderr, "memory reallocation failed\n");
+        exit(EXIT_FAILURE);
+	}
+
 	strcpy(new_node->word, word);
 	new_node->count = 1;
 	new_node->next = ht->buckets[key];
