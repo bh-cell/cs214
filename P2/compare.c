@@ -87,8 +87,6 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
         if (strstr(argv[i], "/.") != NULL) continue;
         
         if (S_ISREG(sb.st_mode)) {
-            if (!has_txt_suffix(argv[i])) continue;
-
             fileset_add(fs, argv[i]);
         }
         else if (S_ISDIR(sb.st_mode)) {
