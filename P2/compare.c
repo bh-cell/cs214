@@ -38,7 +38,9 @@ void recursive_traversal(char *path, FileSet *fs) {
 
     while ((de = readdir(dir))) {
 
-        if (strcmp(de->d_name, ".") == 0 || strcmp(de->d_name, "..") == 0) continue;
+        if (de->d_name[0] == '.') {
+            continue;
+        } 
 
 
         int name_len = strlen(de->d_name);
@@ -73,13 +75,17 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
 
     struct stat sb;
 
+    int wrong_file = 0;
+
     for (int i = 1; i < argc; i++) {
         if (stat(argv[i], &sb) < 0) {
-            perror("stat");
-            fileset_free(fs);
-            return -1;
+            perror(argv[i]);
+            wrong_file = 1;
+            continue;
         }
 
+        if (strstr(argv[i], "/.") != NULL) continue;
+        
         if (S_ISREG(sb.st_mode)) {
             fileset_add(fs, argv[i]);
         }
@@ -91,6 +97,8 @@ int build_fileset(FileSet *fs, int argc, char **argv) {
             return -1;
         }
     }
+
+    if (wrong_file) return -1;
 
     return 0;
 }
@@ -199,16 +207,26 @@ double compute_jsd(HashTable *table1, HashTable *table2) {
 
 
 int main (int argc, char **argv) {
+
+    if (argc < 3) {
+        fprintf(stderr, "too few arguments\n");
+        exit(EXIT_FAILURE); 
+    }
+
     FileSet fs;
     fileset_init(&fs);
 
-    if (build_fileset(&fs, argc, argv) < 0) {
-        fileset_free(&fs);
-        return EXIT_FAILURE;
-    }
+    int build_fileset_flag;
+    
+    build_fileset_flag = build_fileset(&fs, argc, argv);
 
     int file_count = fs.size; 
     HashTable *tables = calloc(file_count, sizeof(HashTable));
+
+    if (tables == NULL) {
+        fprintf(stderr, "memory allocation failed\n");
+        exit(EXIT_FAILURE);
+    }
 
     // reading through all files and recording words in each file
     for (int i = 0; i < file_count; i++) {
@@ -227,5 +245,9 @@ int main (int argc, char **argv) {
 
     free(tables);
     fileset_free(&fs);
+
+    if (build_fileset_flag) return EXIT_FAILURE;
+
     return EXIT_SUCCESS;
 }
+
