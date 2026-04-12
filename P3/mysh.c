@@ -18,7 +18,7 @@ Pipeline parse(char *cmd);
 void apply_redirection(Command *cmd);
 int is_builtin(Command *cmd);
 int run_builtin(Command *cmd);
-int execute_pipeline(Pipeline *pipeline);
+int execute_pipeline(Pipeline *pipeline, int *builtin);
 void print_exit_status(int status);
 void print_prompt();
 void input_loop(int fd, int interative);
@@ -253,7 +253,7 @@ int run_builtin(Command *cmd)
     return -1; // not builtin
 }
 
-int execute_pipeline(Pipeline *p)
+int execute_pipeline(Pipeline *p, int *builtin)
 {
     int in_fd = STDIN_FILENO;
     int pipefd[2];
@@ -272,6 +272,7 @@ int execute_pipeline(Pipeline *p)
         }
 
         if(is_builtin(cmd)) {
+            *builtin = 1;
             status = run_builtin(cmd);
         }
         else {
@@ -342,13 +343,15 @@ void print_prompt() {
 
     getcwd(cwd, sizeof(cwd));
 
-    if (home != NULL && strstr(cwd, home) == cwd) {
-        printf("~%s$ ", cwd + strlen(home));
+    if (home && strstr(cwd, home) == cwd) {
+        char *suffix = cwd + strlen(home);
+        write(STDOUT_FILENO, "~", 1);
+        write(STDOUT_FILENO, suffix, strlen(suffix));
     } else {
-        printf("%s$ ", cwd);
+        write(STDOUT_FILENO, cwd, strlen(cwd));
     }
 
-    fflush(stdout);
+    write(STDOUT_FILENO, "$ ", 2);
 }
 
 void input_loop(int fd, int interactive) {
@@ -367,9 +370,10 @@ void input_loop(int fd, int interactive) {
             if (buf[i] == '\n') {
                 cmd[cmd_len] = '\0';
                 Pipeline pipeline = parse(cmd);
+                int builtin = 0;
 
                 if (pipeline.num_commands > 0) {
-                    int status = execute_pipeline(&pipeline);
+                    int status = execute_pipeline(&pipeline, &builtin);
 
                     if (status == EXIT_STATUS) {
                         write(STDOUT_FILENO, "mysh: exiting\n", 14);
@@ -377,13 +381,14 @@ void input_loop(int fd, int interactive) {
                         return;
                     }
 
-                    if (interactive)
+                    if (interactive && !builtin) {
                         print_exit_status(status);
+                    }
                 }
             
                 pipeline_free(&pipeline);
-
                 cmd_len = 0; 
+
                 if (interactive) { 
                     print_prompt(); 
                 }
@@ -408,9 +413,10 @@ void input_loop(int fd, int interactive) {
     if (cmd_len > 0) {
         cmd[cmd_len] = '\0';
         Pipeline pipeline = parse(cmd);
+        int builtin = 0;
 
         if (pipeline.num_commands > 0) {
-            int status = execute_pipeline(&pipeline);
+            int status = execute_pipeline(&pipeline, &builtin);
 
             if (status == EXIT_STATUS) {
                 write(STDOUT_FILENO, "mysh: exiting\n", 14);
@@ -418,8 +424,9 @@ void input_loop(int fd, int interactive) {
                 return;
             }
 
-            if (interactive)
+            if (interactive && !builtin) { 
                 print_exit_status(status);
+            }
         }
 
         pipeline_free(&pipeline); 
