@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -g -std=c99 -Wall -fsanitize=address,undefined -lm
+CFLAGS = -D_POSIX_C_SOURCE=200809L -g -std=c99 -Wall -fsanitize=address,undefined -lm
 
 mysh: mysh.o arraylist.o command.o
 	$(CC) $(CFLAGS) $^ -o $@

@@ -7,14 +7,21 @@
 #include <sys/stat.h>
 #include "command.h"
 #include "arraylist.h"
+#include <sys/wait.h>
+#include <signal.h>
 
 #define BUFSIZE 256
 #define MAX_CMD_LEN 1024
-
+#define EXIT_STATUS 10000
 
 Pipeline parse(char *cmd);
+void apply_redirection(Command *cmd);
+int is_builtin(Command *cmd);
+int run_builtin(Command *cmd);
+int execute_pipeline(Pipeline *pipeline);
+void print_exit_status(int status);
+void print_prompt();
 void input_loop(int fd, int interative);
-
 
 Pipeline parse(char *cmd) {
     ArrayList tokens;
@@ -131,6 +138,219 @@ Pipeline parse(char *cmd) {
 
 }
 
+void apply_redirection(Command *cmd)
+{
+    if (cmd->input_file) {
+        int fd = open(cmd->input_file, O_RDONLY);
+        if (fd < 0) { 
+            perror("open"); 
+            exit(1); 
+        }
+        dup2(fd, STDIN_FILENO);
+        close(fd);
+    }
+
+    if (cmd->output_file) {
+        int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+        if (fd < 0) { 
+            perror("open"); 
+            exit(1); 
+        }
+        dup2(fd, STDOUT_FILENO);
+        close(fd);
+    }
+}
+
+int is_builtin(Command *cmd) {
+    return cmd->argv && (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0 || strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0);
+}
+
+int run_builtin(Command *cmd)
+{
+    if (!cmd->argv || !cmd->argv[0]) return EXIT_FAILURE;
+
+    if (strcmp(cmd->argv[0], "exit") == 0) {
+        return EXIT_STATUS;
+    }
+
+    if (strcmp(cmd->argv[0], "cd") == 0) {
+        char *path = cmd->argv[1] ? cmd->argv[1] : getenv("HOME");
+        if (chdir(path) != 0) {
+            perror("cd");
+            return EXIT_FAILURE;
+        }
+        return EXIT_SUCCESS;
+    }
+
+    if (strcmp(cmd->argv[0], "pwd") == 0) {
+        char cwd[1024];
+
+        if (getcwd(cwd, sizeof(cwd)) == NULL) {
+            perror("pwd");
+            return EXIT_FAILURE;
+        }
+
+        int fd = STDOUT_FILENO;
+
+        if (cmd->output_file != NULL) {
+            fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+            if (fd < 0) {
+                perror("open");
+                return EXIT_FAILURE;
+            }
+        }
+
+        write(fd, cwd, strlen(cwd));
+        write(fd, "\n", 1);
+
+        if (fd != STDOUT_FILENO) close(fd);
+
+        return EXIT_SUCCESS;
+    }
+
+    if (strcmp(cmd->argv[0], "which") == 0) {
+        if (cmd->argv[1] == NULL || cmd->argv[2] != NULL) {
+            return EXIT_FAILURE;
+        }
+
+        char *name = cmd->argv[1];
+
+        if (strcmp(name, "cd") == 0 || strcmp(name, "pwd") == 0 || strcmp(name, "which") == 0 || strcmp(name, "exit") == 0) {
+            return EXIT_FAILURE;
+        }
+
+        const char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
+
+        char fullpath[1024];
+
+        for (int i = 0; i < 3; i++) {
+
+            snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], name);
+
+            if (access(fullpath, X_OK) == 0) {
+                int fd = STDOUT_FILENO;
+
+                if (cmd->output_file != NULL) {
+                    fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+                    if (fd < 0) {
+                        perror("open");
+                        return EXIT_FAILURE;
+                    }
+                }
+
+                write(fd, fullpath, strlen(fullpath));
+                write(fd, "\n", 1);
+
+                if (fd != STDOUT_FILENO) close(fd);
+                
+                return 0;
+            }
+        }
+
+        return EXIT_FAILURE;
+    }
+
+    return -1; // not builtin
+}
+
+int execute_pipeline(Pipeline *p)
+{
+    int in_fd = STDIN_FILENO;
+    int pipefd[2];
+    pid_t last_pid = -1;
+    int status = 0;
+
+    for (int i = 0; i < p->num_commands; i++) {
+
+        Command *cmd = &p->commands[i];
+
+        if (i < p->num_commands - 1) {
+            if (pipe(pipefd) < 0) {
+                perror("pipe");
+                return 1;
+            }
+        }
+
+        if(is_builtin(cmd)) {
+            status = run_builtin(cmd);
+        }
+        else {
+            pid_t pid = fork();
+
+            if (pid == 0) {
+
+                if (in_fd != STDIN_FILENO) {
+                    dup2(in_fd, STDIN_FILENO);
+                }
+
+                if (i < p->num_commands - 1) {
+                    dup2(pipefd[1], STDOUT_FILENO);
+                    close(pipefd[0]);
+                    close(pipefd[1]);
+                }
+
+                apply_redirection(cmd);
+
+                char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
+
+                char fullpath[1024];
+
+                for (int i = 0; i < 3; i++) {
+                    snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], cmd->argv[0]);
+
+                    if (access(fullpath, X_OK) == 0) {
+                        execv(fullpath, cmd->argv);
+                    }
+                }
+
+                perror("execv");
+                exit(1);
+            }
+
+            last_pid = pid;
+
+            if (in_fd != STDIN_FILENO) close(in_fd);
+            if (i < p->num_commands - 1) {
+                close(pipefd[1]);
+                in_fd = pipefd[0];
+            }
+        }
+
+        waitpid(last_pid, &status, 0);
+    }
+       
+    return status;
+}
+
+void print_exit_status(int status) {
+
+    if (WIFEXITED(status)) {
+        int code = WEXITSTATUS(status);
+
+        if (code != 0) {
+            printf("Exited with status %d\n", code);
+        }
+    }
+    else if (WIFSIGNALED(status)) {
+        printf("Terminated by signal %s\n", strsignal(WTERMSIG(status)));
+    }
+}
+
+void print_prompt() {
+    char cwd[1024];
+    char *home = getenv("HOME");
+
+    getcwd(cwd, sizeof(cwd));
+
+    if (home != NULL && strstr(cwd, home) == cwd) {
+        printf("~%s$ ", cwd + strlen(home));
+    } else {
+        printf("%s$ ", cwd);
+    }
+
+    fflush(stdout);
+}
+
 void input_loop(int fd, int interactive) {
     char buf[BUFSIZE];
     char cmd[MAX_CMD_LEN];
@@ -139,23 +359,41 @@ void input_loop(int fd, int interactive) {
 
     if (interactive) {
         write(STDOUT_FILENO, "Welcome to my shell!\n", 21);
+        print_prompt();
     }
 
     while ((bytes = read(fd, buf, BUFSIZE)) > 0) {
-
         for (int i = 0; i < bytes; i++) {
             if (buf[i] == '\n') {
                 cmd[cmd_len] = '\0';
                 Pipeline pipeline = parse(cmd);
-                // call execute(&pipeline);
+
+                if (pipeline.num_commands > 0) {
+                    int status = execute_pipeline(&pipeline);
+
+                    if (status == EXIT_STATUS) {
+                        write(STDOUT_FILENO, "mysh: exiting\n", 14);
+                        pipeline_free(&pipeline);
+                        return;
+                    }
+
+                    if (interactive)
+                        print_exit_status(status);
+                }
+            
                 pipeline_free(&pipeline);
-                cmd_len = 0;
-            } else {
+
+                cmd_len = 0; 
+                if (interactive) { 
+                    print_prompt(); 
+                }
+            } 
+            else {
                 if (cmd_len < MAX_CMD_LEN - 1) {
                     cmd[cmd_len] = buf[i];
                     cmd_len++;
                 } else {
-                    fprintf(stderr, "error: command too long\n");
+                    write(STDERR_FILENO, "error: command too long\n", 14);
                     cmd_len = 0;
                 }
             }
@@ -170,19 +408,27 @@ void input_loop(int fd, int interactive) {
     if (cmd_len > 0) {
         cmd[cmd_len] = '\0';
         Pipeline pipeline = parse(cmd);
-        // call execute(&pipeline);
-        pipeline_free(&pipeline);
+
+        if (pipeline.num_commands > 0) {
+            int status = execute_pipeline(&pipeline);
+
+            if (status == EXIT_STATUS) {
+                write(STDOUT_FILENO, "mysh: exiting\n", 14);
+                pipeline_free(&pipeline);
+                return;
+            }
+
+            if (interactive)
+                print_exit_status(status);
+        }
+
+        pipeline_free(&pipeline); 
     }
 
     if (interactive) {
-        write(STDOUT_FILENO, "Goodbye!\n", 9);
+        write(STDOUT_FILENO, "\nGoodbye!\n", 10);
     }
-
-
 }
-
-
-
 
 int main (int argc, char **argv) {
     if (argc > 2) {
