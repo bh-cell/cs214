@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <ctype.h>
 #include <sys/stat.h>
@@ -14,12 +15,111 @@
 #define MAX_CMD_LEN 1024
 #define EXIT_STATUS 10000
 
+void expand_wildcard(char *token, ArrayList *out);
 Pipeline parse(char *cmd);
 int run_builtin(Command *cmd);
 int execute_pipeline(Pipeline *pipeline, int *builtin);
 void print_exit_status(int status);
 void print_prompt();
 void input_loop(int fd, int interative);
+
+int cmp(const void *a, const void *b)
+{
+    const char *sa = *(const char **)a;
+    const char *sb = *(const char **)b;
+    return strcmp(sa, sb);
+}
+
+void expand_wildcard(char *token, ArrayList *out)
+{
+    if (!strchr(token, '*')) {
+        al_add(out, token);
+        return;
+    }
+
+    char *slash = strrchr(token, '/');
+    char dir[BUFSIZE] = ".";
+    char *pattern = token;
+
+    if (slash) {
+        size_t len = slash - token;
+        strncpy(dir, token, len);
+        dir[len] = '\0';
+        pattern = slash + 1;
+    }
+
+    char *star = strchr(pattern, '*');
+
+    char prefix[BUFSIZE], suffix[BUFSIZE];
+
+    size_t pre_len = star - pattern;
+    strncpy(prefix, pattern, pre_len);
+    prefix[pre_len] = '\0';
+
+    strcpy(suffix, star + 1);
+
+    DIR *d = opendir(dir);
+    if (!d) {
+        al_add(out, token);
+        return;
+    }
+
+    ArrayList matches;
+    al_init(&matches);
+
+    struct dirent *de;
+
+    while ((de = readdir(d))) {
+
+        char *name = de->d_name;
+
+        if (name[0] == '.' && pattern[0] == '*')
+            continue;
+
+        int name_len = strlen(name);
+        int suf_len = strlen(suffix);
+
+        if (name_len < pre_len + suf_len)
+            continue;
+
+        if (strncmp(name, prefix, pre_len) != 0)
+            continue;
+
+        if (strcmp(name + name_len - suf_len, suffix) != 0)
+            continue;
+
+        char full[512];
+
+        if (slash) {
+            strcpy(full, dir);
+            strcat(full, "/");
+            strcat(full, name);
+        } else {
+            strcpy(full, name);
+        }
+
+        al_add(&matches, full);
+    }
+
+    closedir(d);
+
+    if (matches.size == 0) {
+        al_free(&matches);
+        al_add(out, strdup(token));
+        return;
+    }
+
+    char **arr = stringlist_to_array(&matches);
+
+    qsort(arr, matches.size, sizeof(char *), cmp);
+
+    for (int i = 0; i < matches.size; i++) {
+        al_add(out, arr[i]);
+    }
+
+    free(arr);
+    al_free(&matches);
+}
 
 Pipeline parse(char *cmd) {
     ArrayList tokens;
@@ -118,7 +218,7 @@ Pipeline parse(char *cmd) {
             }
 
 
-            al_add(&current_cmd, final_arr[i]);
+            expand_wildcard(final_arr[i], &current_cmd);
             i++;
         }
 
@@ -245,20 +345,19 @@ int execute_pipeline(Pipeline *p, int *builtin)
         if(cmd->argv && (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0 || strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0)) {
             *builtin = 1;
             status = run_builtin(cmd);
-        }
-        else {
+        } else {
             pid_t pid = fork();
 
             if (pid == 0) {
 
                 if (in_fd != STDIN_FILENO) {
                     int fd2 = dup2(in_fd, STDIN_FILENO);
-                    if (fd2 == -1) error("dup2");
+                    if (fd2 == -1) perror("dup2");
                 }
 
                 if (i < p->num_commands - 1) {
                     int fd2 = dup2(pipefd[1], STDOUT_FILENO);
-                    if (fd2 == -1) error("dup2");
+                    if (fd2 == -1) perror("dup2");
                     close(pipefd[0]);
                     close(pipefd[1]);
                 }
@@ -270,7 +369,7 @@ int execute_pipeline(Pipeline *p, int *builtin)
                         exit(1); 
                     }
                     int fd2 = dup2(fd, STDIN_FILENO);
-                    if (fd2 == -1) error("dup2");
+                    if (fd2 == -1) perror("dup2");
                     close(fd);
                 }
 
@@ -281,19 +380,23 @@ int execute_pipeline(Pipeline *p, int *builtin)
                         exit(1); 
                     }
                     int fd2 = dup2(fd, STDOUT_FILENO);
-                    if (fd2 == -1) error("dup2");
+                    if (fd2 == -1) perror("dup2");
                     close(fd);
                 }
 
-                char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
+                if(cmd->argv && cmd->argv[0] && cmd->argv[0][0] == '/') {
+                    execv(cmd->argv[0], cmd->argv);
+                } else {
+                    char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
 
-                char fullpath[1024];
+                    char fullpath[1024];
 
-                for (int i = 0; i < 3; i++) {
-                    snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], cmd->argv[0]);
+                    for (int i = 0; i < 3; i++) {
+                        snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], cmd->argv[0]);
 
-                    if (access(fullpath, X_OK) == 0) {
-                        execv(fullpath, cmd->argv);
+                        if (access(fullpath, X_OK) == 0) {
+                            execv(fullpath, cmd->argv);
+                        }
                     }
                 }
 
@@ -318,15 +421,19 @@ int execute_pipeline(Pipeline *p, int *builtin)
 
 void print_exit_status(int status) {
 
+    char buf[BUFSIZE];
+
     if (WIFEXITED(status)) {
         int code = WEXITSTATUS(status);
 
         if (code != 0) {
-            printf("Exited with status %d\n", code);
+            int len = snprintf(buf, sizeof(buf), "Exited with status %d\n", code);
+            write(STDOUT_FILENO, buf, len);
         }
-    }
-    else if (WIFSIGNALED(status)) {
-        printf("Terminated by signal %s\n", strsignal(WTERMSIG(status)));
+
+    } else if (WIFSIGNALED(status)) {
+        int len = snprintf(buf, sizeof(buf), "Terminated by signal %s\n", strsignal(WTERMSIG(status)));
+        write(STDOUT_FILENO, buf, len);
     }
 }
 
@@ -385,8 +492,7 @@ void input_loop(int fd, int interactive) {
                 if (interactive) { 
                     print_prompt(); 
                 }
-            } 
-            else {
+            } else {
                 if (cmd_len < MAX_CMD_LEN - 1) {
                     cmd[cmd_len] = buf[i];
                     cmd_len++;
@@ -426,17 +532,17 @@ void input_loop(int fd, int interactive) {
     }
 
     if (interactive) {
-        write(STDOUT_FILENO, "\nGoodbye!\n", 10);
+        write(STDOUT_FILENO, "\nmysh: exiting\n", 15);
     }
 }
 
 int main (int argc, char **argv) {
     if (argc > 2) {
-        fprintf(stderr, "error: too many arguements\n");
+        fprintf(stderr, "error: too many arguments\n");
         exit(EXIT_FAILURE);
     }
 
-    int interactive = 0; // 0 if batch, 1 if interative
+    int interactive = 0; // 0 if batch, 1 if interactive
     if (argc == 2) {
         int fd = open(argv[1], O_RDONLY);
 
