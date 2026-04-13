@@ -15,8 +15,6 @@
 #define EXIT_STATUS 10000
 
 Pipeline parse(char *cmd);
-void apply_redirection(Command *cmd);
-int is_builtin(Command *cmd);
 int run_builtin(Command *cmd);
 int execute_pipeline(Pipeline *pipeline, int *builtin);
 void print_exit_status(int status);
@@ -138,33 +136,6 @@ Pipeline parse(char *cmd) {
 
 }
 
-void apply_redirection(Command *cmd)
-{
-    if (cmd->input_file) {
-        int fd = open(cmd->input_file, O_RDONLY);
-        if (fd < 0) { 
-            perror("open"); 
-            exit(1); 
-        }
-        dup2(fd, STDIN_FILENO);
-        close(fd);
-    }
-
-    if (cmd->output_file) {
-        int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
-        if (fd < 0) { 
-            perror("open"); 
-            exit(1); 
-        }
-        dup2(fd, STDOUT_FILENO);
-        close(fd);
-    }
-}
-
-int is_builtin(Command *cmd) {
-    return cmd->argv && (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0 || strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0);
-}
-
 int run_builtin(Command *cmd)
 {
     if (!cmd->argv || !cmd->argv[0]) return EXIT_FAILURE;
@@ -271,7 +242,7 @@ int execute_pipeline(Pipeline *p, int *builtin)
             }
         }
 
-        if(is_builtin(cmd)) {
+        if(cmd->argv && (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0 || strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0)) {
             *builtin = 1;
             status = run_builtin(cmd);
         }
@@ -290,7 +261,25 @@ int execute_pipeline(Pipeline *p, int *builtin)
                     close(pipefd[1]);
                 }
 
-                apply_redirection(cmd);
+                if (cmd->input_file) {
+                    int fd = open(cmd->input_file, O_RDONLY);
+                    if (fd < 0) { 
+                        perror("open"); 
+                        exit(1); 
+                    }
+                    dup2(fd, STDIN_FILENO);
+                    close(fd);
+                }
+
+                if (cmd->output_file) {
+                    int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+                    if (fd < 0) { 
+                        perror("open"); 
+                        exit(1); 
+                    }
+                    dup2(fd, STDOUT_FILENO);
+                    close(fd);
+                }
 
                 char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
 
