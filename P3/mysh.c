@@ -252,11 +252,13 @@ int execute_pipeline(Pipeline *p, int *builtin)
             if (pid == 0) {
 
                 if (in_fd != STDIN_FILENO) {
-                    dup2(in_fd, STDIN_FILENO);
+                    int fd2 = dup2(in_fd, STDIN_FILENO);
+                    if (fd2 == -1) error("dup2");
                 }
 
                 if (i < p->num_commands - 1) {
-                    dup2(pipefd[1], STDOUT_FILENO);
+                    int fd2 = dup2(pipefd[1], STDOUT_FILENO);
+                    if (fd2 == -1) error("dup2");
                     close(pipefd[0]);
                     close(pipefd[1]);
                 }
@@ -267,7 +269,8 @@ int execute_pipeline(Pipeline *p, int *builtin)
                         perror("open"); 
                         exit(1); 
                     }
-                    dup2(fd, STDIN_FILENO);
+                    int fd2 = dup2(fd, STDIN_FILENO);
+                    if (fd2 == -1) error("dup2");
                     close(fd);
                 }
 
@@ -277,7 +280,8 @@ int execute_pipeline(Pipeline *p, int *builtin)
                         perror("open"); 
                         exit(1); 
                     }
-                    dup2(fd, STDOUT_FILENO);
+                    int fd2 = dup2(fd, STDOUT_FILENO);
+                    if (fd2 == -1) error("dup2");
                     close(fd);
                 }
 
