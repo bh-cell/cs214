@@ -14,4 +14,4 @@ command.o: command.c command.h
 	$(CC) $(CFLAGS) -c $<
 
 clean:
-	rm -f *.o mysh
+	rm -f *.o *.txt mysh
