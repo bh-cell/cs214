@@ -12,7 +12,28 @@ input/output filenames. This is all to prepare data for execution in the stages 
 3. command.c: defines the Command and Pipeline data structures used to represent parsed shell commands.
 4. arraylist.c: dynamic array of string used througout the shell for building arguement lists and token collections.
 
-
-
-
 Brandon worked on:
+1. expand_wildcard(): checks whether tokens collected from parse() contain *. If * is not contained, then the token collected is added toe the arraylist 
+normally. If * is contained, the first check is to find the directory name of where the token is from by checking for a '/', so before the / is marked as a 
+directory name token. Then, the characters before and after the * are marked as prefix and suffix respectively. The directory is traversed to find if any file 
+names match the listed prefix and suffix provided. If a  match is found, it is added to another arraylist, which is then sorted in alphabetical order and added 
+to the provided arraylist in the expand_wildcard parameter.
+2. run_builtin(): checks whether a given command is a builtin command to the shell such as exit, cd, pwd, or which, and runs the command according to its function.
+If the command is exit, an EXIT_STATUS macro is returned to indicate that the shell should terminate. If the command is cd, the path is either the second argument 
+given, or the home path using getenv("HOME") if no other argument is specified. The command chdir() is used to change the path according to cd. If the command is pwd, 
+getcwd() is used to get the current working directory path name, and the output file of the command is checked in order to write (and create a new output file if necessary) 
+the path name to the correct output. If the command is which, the paths {"/usr/local/bin/", "/usr/bin/", "/bin/"} and the command argument are checked using access() to 
+determine whether the argument is executable and writes this specified executable path to the specified output file.
+3. execute_pipeline(): processes a pipeline of commands given based on interactive and builtin flags. Every command is iterated through with a for loop, and a pipe is made using 
+pipe() if the command is not the last command in the pipeline. Based on if the command was a builtin, exit and cd are ran as expected using run_builtin(), but pwd and which have
+child processes created using fork() and then file descriptors are duplicated and redirected using dup2 to redirect input and output accordingly before using run_builtin(). If the
+shell is not in interactive mode, the input is set to /dev/null. If the command was not a builtin, then the same fork() and dup2() process was repeated like with pwd and which.
+If the give argument command was a path, execv() was called directly using that path. If not, the paths {"/usr/local/bin/", "/usr/bin/", "/bin/"} and the command argument are 
+checked using access() and execv() is called. The appropiate signal handlers are also called to indicate success or failure, and the pid of every child process is
+recorded. Before the parent process is finished, every child process is waited for using waitpid(), and then the appropiate status number is returned. 
+4. print_exit_status(): prints the appropiate exit or signal status if a waited child is exited normally or terminated due to an uncaught signal. WIFEXITED(status) and 
+WEXITSTATUS(status) were used to check if a waited child exited normally and its corresponding status code to be outputted respectively. WIFSIGNALED(status) and 
+strsignal(WTERMSIG(status)) were used to check if an uncaught signal terminated the child process and its signal name to be outputted respectively.
+5. print_prompt(): prints ~ in place of the home path and $ for each line in the interactive mode of the shell.
+
+Both partners also worked on debugging each other's parts and edited methods as needed to make sure all methods worked together as expected.

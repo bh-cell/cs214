@@ -88,7 +88,7 @@ void expand_wildcard(char *token, ArrayList *out)
         if (strcmp(name + name_len - suf_len, suffix) != 0)
             continue;
 
-        char full[512];
+        char full[2 * BUFSIZE];
 
         if (slash) {
             strcpy(full, dir);
@@ -330,11 +330,11 @@ int run_builtin(Command *cmd)
 
         const char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
 
-        char fullpath[1024];
+        char fullpath[4 * BUFSIZE];
 
         for (int i = 0; i < 3; i++) {
-
-            snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], name);
+            strcpy(fullpath, paths[i]);
+            strcat(fullpath, name);
 
             if (access(fullpath, X_OK) == 0) {
                 int fd = STDOUT_FILENO;
@@ -430,7 +430,8 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
                     if (cmd->output_file) {
                         int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
                         if (fd < 0) { perror("open"); exit(1); }
-                        dup2(fd, STDOUT_FILENO);
+                        int fd2 = dup2(fd, STDOUT_FILENO);
+                        if (fd2 == -1) perror("dup2");
                         close(fd);
                     }
                     int result = run_builtin(cmd);
@@ -502,10 +503,11 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
                 } else {
                     char *paths[] = {"/usr/local/bin/", "/usr/bin/", "/bin/"};
 
-                    char fullpath[1024];
+                    char fullpath[4 * BUFSIZE];
 
                     for (int i = 0; i < 3; i++) {
-                        snprintf(fullpath, sizeof(fullpath), "%s%s", paths[i], cmd->argv[0]);
+                        strcpy(fullpath, paths[i]);
+                        strcat(fullpath, cmd->argv[0]);
 
                         if (access(fullpath, X_OK) == 0) {
                             execv(fullpath, cmd->argv);
