@@ -1,5 +1,18 @@
 Authors: Brandon Huang (bh626) and Zahir Rivas (zr131)
 
 Zahir worked on:
+1. input_loop(): reads raw bytes from either standard input or a file descriptor using read(). Accumulates bytes into a command buffer until a newline
+is detected, at which point the complete command is passed to the parser function. Handles partial reads across multiple read() calls, oversized commands,
+and unterminated input at EOF. Supports both interactive and batch modes via an interactive flag in main().
+2. parse(): recieved a null-terminated command string and constructs a Pipeline strucct through two stages. In the first stage, the command string is
+tokenized into individual strings, respecting whitespace boundaries and discarding comments beginning with '#'. In the second stage, tokens are
+semantically interpreted. Normal tokens are added to the current command's argument list, < and > tokens trigger input and output redirection, and
+| tokens separate commands in a pipeline. Each command is represented as a Command struct containing a null-terminated argv array and optional 
+input/output filenames. This is all to prepare data for execution in the stages to come.
+3. command.c: defines the Command and Pipeline data structures used to represent parsed shell commands.
+4. arraylist.c: dynamic array of string used througout the shell for building arguement lists and token collections.
+
+
+
 
 Brandon worked on:

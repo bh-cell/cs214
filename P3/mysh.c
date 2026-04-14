@@ -18,7 +18,7 @@
 void expand_wildcard(char *token, ArrayList *out);
 Pipeline parse(char *cmd);
 int run_builtin(Command *cmd);
-int execute_pipeline(Pipeline *pipeline, int *builtin);
+int execute_pipeline(Pipeline *pipeline, int *builtin, int interactive);
 void print_exit_status(int status);
 void print_prompt();
 void input_loop(int fd, int interative);
@@ -105,7 +105,7 @@ void expand_wildcard(char *token, ArrayList *out)
 
     if (matches.size == 0) {
         al_free(&matches);
-        al_add(out, strdup(token));
+        al_add(out, token);
         return;
     }
 
@@ -128,6 +128,7 @@ Pipeline parse(char *cmd) {
 
     char token[MAX_CMD_LEN];
     int token_len = 0;
+    int comment = 0;
 
 
     // stage 1 - tokenizing
@@ -141,13 +142,21 @@ Pipeline parse(char *cmd) {
         if (cmd[i] == '\0') break;
 
         while (cmd[i] != '\0' && !isspace(cmd[i])) {
+            if (cmd[i] == '#') {
+                comment = 1;
+                break;
+            }
             token[token_len++] = cmd[i];
             i++;
         }
 
-        token[token_len] = '\0';
-        al_add(&tokens, token);
-        token_len = 0;
+        if (token_len > 0) {
+            token[token_len] = '\0';
+            al_add(&tokens, token);
+            token_len = 0;
+        }
+
+        if (comment) break;
     }
 
     if (tokens.size == 0) {
@@ -167,6 +176,11 @@ Pipeline parse(char *cmd) {
 
     int num_commands = pipe_count + 1;
     Command *commands = malloc(sizeof(Command) * num_commands);
+    for (int i = 0; i < num_commands; i++) {
+        commands[i].argv = NULL;
+        commands[i].input_file = NULL;
+        commands[i].output_file = NULL;
+    }
 
     Pipeline pipeline;
     pipeline.commands = commands;
@@ -189,6 +203,45 @@ Pipeline parse(char *cmd) {
 
 
         while (final_arr[i] != NULL && strcmp(final_arr[i], "|") != 0) {
+
+            if (input_flag) {
+                if (strcmp(final_arr[i], "<") == 0 || strcmp(final_arr[i], ">") == 0) {
+                    char *err = "syntax error: unexpected token\n";
+                    write(STDERR_FILENO, err, strlen(err));
+                    al_free(&current_cmd);
+                    pipeline_free(&pipeline);
+                    al_free(&tokens);
+                    free(final_arr);
+                    Pipeline empty = {NULL, 0};
+                    return empty;
+                }
+
+                command.input_file = malloc(strlen(final_arr[i]) + 1);
+                strcpy(command.input_file, final_arr[i]);
+                input_flag = 0;
+                i++;
+                continue;
+            }
+
+            if (output_flag) {
+                if (strcmp(final_arr[i], "<") == 0 || strcmp(final_arr[i], ">") == 0) {
+                    char *err = "syntax error: unexpected token\n";
+                    write(STDERR_FILENO, err, strlen(err));
+                    al_free(&current_cmd);
+                    pipeline_free(&pipeline);
+                    al_free(&tokens);
+                    free(final_arr);
+                    Pipeline empty = {NULL, 0};
+                    return empty;
+                }
+
+                command.output_file = malloc(strlen(final_arr[i]) + 1);
+                strcpy(command.output_file, final_arr[i]);
+                output_flag = 0;
+                i++;
+                continue;
+            }
+
             if (strcmp(final_arr[i], "<") == 0) {
                 input_flag = 1;
                 i++;
@@ -201,21 +254,6 @@ Pipeline parse(char *cmd) {
                 continue;
             }
 
-            if (input_flag) {
-                command.input_file = malloc(strlen(final_arr[i]) + 1);
-                strcpy(command.input_file, final_arr[i]);
-                input_flag = 0;
-                i++;
-                continue;
-            }
-
-            if (output_flag) {
-                command.output_file = malloc(strlen(final_arr[i]) + 1);
-                strcpy(command.output_file, final_arr[i]);
-                output_flag = 0;
-                i++;
-                continue;
-            }
 
 
             expand_wildcard(final_arr[i], &current_cmd);
@@ -324,12 +362,14 @@ int run_builtin(Command *cmd)
     return -1; // not builtin
 }
 
-int execute_pipeline(Pipeline *p, int *builtin)
+int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 {
     int in_fd = STDIN_FILENO;
     int pipefd[2];
-    pid_t last_pid = -1;
+    pid_t pids[p->num_commands];
     int status = 0;
+
+    for (int i = 0; i < p->num_commands; i++) pids[i] = -1;
 
     for (int i = 0; i < p->num_commands; i++) {
 
@@ -342,18 +382,91 @@ int execute_pipeline(Pipeline *p, int *builtin)
             }
         }
 
-        if(cmd->argv && (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0 || strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0)) {
-            *builtin = 1;
-            status = run_builtin(cmd);
+        if (cmd->argv && cmd->argv[0] && (
+            strcmp(cmd->argv[0], "exit") == 0 ||
+            strcmp(cmd->argv[0], "cd") == 0 ||
+            strcmp(cmd->argv[0], "pwd") == 0 ||
+            strcmp(cmd->argv[0], "which") == 0)) {
+            
+            if (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0) {
+                *builtin = 1;
+                pids[i] = -1;
+                status = run_builtin(cmd);
+
+                if (status == EXIT_STATUS) {
+                    if (in_fd != STDIN_FILENO) close(in_fd);
+                    return EXIT_STATUS;
+                }
+            } else if (strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0) {
+                pid_t pid = fork();
+                if (pid == -1) {
+                    perror("fork");
+                    return 1;
+                }
+
+                if (pid == 0) {
+                    signal(SIGINT, SIG_DFL);
+
+                    if (in_fd != STDIN_FILENO) {
+                        int fd2 = dup2(in_fd, STDIN_FILENO);
+                        if (fd2 == -1) perror("dup2");
+                    }
+
+                    if (!interactive && in_fd == STDIN_FILENO && !cmd->input_file) {
+                        int devnull = open("/dev/null", O_RDONLY);
+                        if (devnull < 0) { perror("open"); exit(1); }
+                        int fd2 = dup2(devnull, STDIN_FILENO);
+                        if (fd2 == -1) perror("dup2");
+                        close(devnull);
+                    }
+
+                    if (i < p->num_commands - 1) {
+                        int fd2 = dup2(pipefd[1], STDOUT_FILENO);
+                        if (fd2 == -1) perror("dup2");
+                        close(pipefd[0]);
+                        close(pipefd[1]);
+                    }
+                    // redirection
+                    if (cmd->output_file) {
+                        int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+                        if (fd < 0) { perror("open"); exit(1); }
+                        dup2(fd, STDOUT_FILENO);
+                        close(fd);
+                    }
+                    int result = run_builtin(cmd);
+                    exit(result);
+                }
+
+                // parent
+                pids[i] = pid;
+                if (in_fd != STDIN_FILENO) close(in_fd);
+                if (i < p->num_commands - 1) {
+                    close(pipefd[1]);
+                    in_fd = pipefd[0];
+                }
+            }
         } else {
             pid_t pid = fork();
+            if (pid == -1) {
+                perror("fork");
+                return 1;
+            }
+            pids[i] = pid;
 
             if (pid == 0) {
-
+                signal(SIGINT, SIG_DFL);
                 if (in_fd != STDIN_FILENO) {
                     int fd2 = dup2(in_fd, STDIN_FILENO);
                     if (fd2 == -1) perror("dup2");
                 }
+
+                if (!interactive && in_fd == STDIN_FILENO && !cmd->input_file) {
+                    int devnull = open("/dev/null", O_RDONLY);
+                    if (devnull < 0) { perror("open"); exit(1); }
+                    dup2(devnull, STDIN_FILENO);
+                    close(devnull);
+                }
+
 
                 if (i < p->num_commands - 1) {
                     int fd2 = dup2(pipefd[1], STDOUT_FILENO);
@@ -402,9 +515,8 @@ int execute_pipeline(Pipeline *p, int *builtin)
 
                 perror("execv");
                 exit(1);
-            }
+            } 
 
-            last_pid = pid;
 
             if (in_fd != STDIN_FILENO) close(in_fd);
             if (i < p->num_commands - 1) {
@@ -413,7 +525,18 @@ int execute_pipeline(Pipeline *p, int *builtin)
             }
         }
 
-        waitpid(last_pid, &status, 0);
+    }
+
+    if (in_fd != STDIN_FILENO) close(in_fd);
+
+    for (int i = 0; i < p->num_commands; i++) {
+        if (pids[i] == -1) continue; 
+
+        int s;
+        waitpid(pids[i], &s, 0);
+        if (i == p->num_commands - 1) {
+            status = s;
+        }
     }
        
     return status;
@@ -432,6 +555,7 @@ void print_exit_status(int status) {
         }
 
     } else if (WIFSIGNALED(status)) {
+        write(STDOUT_FILENO, "\n", 1);
         int len = snprintf(buf, sizeof(buf), "Terminated by signal %s\n", strsignal(WTERMSIG(status)));
         write(STDOUT_FILENO, buf, len);
     }
@@ -473,7 +597,7 @@ void input_loop(int fd, int interactive) {
                 int builtin = 0;
 
                 if (pipeline.num_commands > 0) {
-                    int status = execute_pipeline(&pipeline, &builtin);
+                    int status = execute_pipeline(&pipeline, &builtin, interactive);
 
                     if (status == EXIT_STATUS) {
                         write(STDOUT_FILENO, "mysh: exiting\n", 14);
@@ -515,7 +639,7 @@ void input_loop(int fd, int interactive) {
         int builtin = 0;
 
         if (pipeline.num_commands > 0) {
-            int status = execute_pipeline(&pipeline, &builtin);
+            int status = execute_pipeline(&pipeline, &builtin, interactive);
 
             if (status == EXIT_STATUS) {
                 write(STDOUT_FILENO, "mysh: exiting\n", 14);
@@ -541,6 +665,8 @@ int main (int argc, char **argv) {
         fprintf(stderr, "error: too many arguments\n");
         exit(EXIT_FAILURE);
     }
+
+    signal(SIGINT, SIG_IGN);
 
     int interactive = 0; // 0 if batch, 1 if interactive
     if (argc == 2) {
