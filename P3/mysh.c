@@ -260,6 +260,19 @@ Pipeline parse(char *cmd) {
             i++;
         }
 
+        // in syntax error case of double pipe: '| |'
+        if (current_cmd.size == 0) {
+            char *err = "syntax error: unexpected token '|'\n";
+            write(STDERR_FILENO, err, strlen(err));
+            
+            
+            al_free(&current_cmd);
+            pipeline_free(&pipeline);
+            al_free(&tokens);
+            free(final_arr);
+            return (Pipeline){NULL, 0};
+        }
+
         if (final_arr[i] != NULL) i++;
 
         char **final_cmd_arr = stringlist_to_array(&current_cmd);

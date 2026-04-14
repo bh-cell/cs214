@@ -37,3 +37,21 @@ strsignal(WTERMSIG(status)) were used to check if an uncaught signal terminated 
 5. print_prompt(): prints ~ in place of the home path and $ for each line in the interactive mode of the shell.
 
 Both partners also worked on debugging each other's parts and edited methods as needed to make sure all methods worked together as expected.
+
+Test Plan:
+
+    Batch Mode:
+        run './mysh test1.sh' for test cases involving basic commands, built-ins, pipelines, and comment handling
+        run './mysh test2.sh' for test cases involving redirection and wildcards within the current working directory
+
+    Interative Mode:
+        use commands in test1.sh and test2.sh and paste them manually into the interactive shell
+
+    All test cases cover majority of the edge cases expected to be handled per the writeup:
+        - basic command like echo, ls, and absolute path (bin/echo) confirm the shell runs standard programs and resolves explicit paths
+        - error handling is showcased by properly detecting and reporting invalid commands without crashing
+        - built in commands like pwd, cs, and which are tested for expected behavior
+        - pipelines like 'ls | wc -l' verify valid pipe creation and data flow
+        - wildcard expansion patterns such as *.c and *.h test prper glob expansion
+        - comments are ignored by the shell
+        - exit properly terminates after prior commands are executed
