@@ -13,7 +13,7 @@
 
 #define BUFSIZE 256
 #define MAX_CMD_LEN 1024
-#define EXIT_STATUS -1
+#define EXIT_FLAG -1
 
 void expand_wildcard(char *token, ArrayList *out);
 Pipeline parse(char *cmd);
@@ -293,7 +293,7 @@ int run_builtin(Command *cmd)
     if (!cmd->argv || !cmd->argv[0]) return EXIT_FAILURE;
 
     if (strcmp(cmd->argv[0], "exit") == 0) {
-        return EXIT_STATUS;
+        return EXIT_FLAG;
     }
 
     if (strcmp(cmd->argv[0], "cd") == 0) {
@@ -513,7 +513,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
     }
 
     if (saw_exit) {
-        return EXIT_STATUS;
+        return EXIT_FLAG;
     }
        
     return status;
@@ -576,7 +576,7 @@ void input_loop(int fd, int interactive) {
                 if (pipeline.num_commands > 0) {
                     int status = execute_pipeline(&pipeline, &builtin, interactive);
 
-                    if (status == EXIT_STATUS) { // 
+                    if (status == EXIT_FLAG) { // 
                         write(STDOUT_FILENO, "mysh: exiting\n", 14);
                         pipeline_free(&pipeline);
                         return;
@@ -618,7 +618,7 @@ void input_loop(int fd, int interactive) {
         if (pipeline.num_commands > 0) {
             int status = execute_pipeline(&pipeline, &builtin, interactive);
 
-            if (status == EXIT_STATUS) {
+            if (status == EXIT_FLAG) {
                 write(STDOUT_FILENO, "mysh: exiting\n", 14);
                 pipeline_free(&pipeline);
                 return;
