@@ -13,7 +13,7 @@
 
 #define BUFSIZE 256
 #define MAX_CMD_LEN 1024
-#define EXIT_STATUS 10000
+#define EXIT_STATUS -1
 
 void expand_wildcard(char *token, ArrayList *out);
 Pipeline parse(char *cmd);
@@ -32,6 +32,7 @@ int cmp(const void *a, const void *b)
 
 void expand_wildcard(char *token, ArrayList *out)
 {
+    // Push the token as is if it does not contain *
     if (!strchr(token, '*')) {
         al_add(out, token);
         return;
@@ -41,6 +42,7 @@ void expand_wildcard(char *token, ArrayList *out)
     char dir[BUFSIZE] = ".";
     char *pattern = token;
 
+    // find the directory path of the token
     if (slash) {
         size_t len = slash - token;
         strncpy(dir, token, len);
@@ -55,9 +57,9 @@ void expand_wildcard(char *token, ArrayList *out)
     size_t pre_len = star - pattern;
     strncpy(prefix, pattern, pre_len);
     prefix[pre_len] = '\0';
-
     strcpy(suffix, star + 1);
 
+    // If not a directory, push the token with * as is.
     DIR *d = opendir(dir);
     if (!d) {
         al_add(out, token);
@@ -69,6 +71,7 @@ void expand_wildcard(char *token, ArrayList *out)
 
     struct dirent *de;
 
+    // find all file names that match the characters before and/or after the *
     while ((de = readdir(d))) {
 
         char *name = de->d_name;
@@ -109,8 +112,8 @@ void expand_wildcard(char *token, ArrayList *out)
         return;
     }
 
+    // sort the matches in alphabetical order
     char **arr = stringlist_to_array(&matches);
-
     qsort(arr, matches.size, sizeof(char *), cmp);
 
     for (int i = 0; i < matches.size; i++) {
@@ -254,8 +257,6 @@ Pipeline parse(char *cmd) {
                 continue;
             }
 
-
-
             expand_wildcard(final_arr[i], &current_cmd);
             i++;
         }
@@ -312,20 +313,8 @@ int run_builtin(Command *cmd)
             return EXIT_FAILURE;
         }
 
-        int fd = STDOUT_FILENO;
-
-        if (cmd->output_file != NULL) {
-            fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
-            if (fd < 0) {
-                perror("open");
-                return EXIT_FAILURE;
-            }
-        }
-
-        write(fd, cwd, strlen(cwd));
-        write(fd, "\n", 1);
-
-        if (fd != STDOUT_FILENO) close(fd);
+        write(STDOUT_FILENO, cwd, strlen(cwd));
+        write(STDOUT_FILENO, "\n", 1);
 
         return EXIT_SUCCESS;
     }
@@ -345,26 +334,13 @@ int run_builtin(Command *cmd)
 
         char fullpath[4 * BUFSIZE];
 
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 3; i++) { // check every path from paths[] to find and print the executable path for the specified command
             strcpy(fullpath, paths[i]);
             strcat(fullpath, name);
 
             if (access(fullpath, X_OK) == 0) {
-                int fd = STDOUT_FILENO;
-
-                if (cmd->output_file != NULL) {
-                    fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
-                    if (fd < 0) {
-                        perror("open");
-                        return EXIT_FAILURE;
-                    }
-                }
-
-                write(fd, fullpath, strlen(fullpath));
-                write(fd, "\n", 1);
-
-                if (fd != STDOUT_FILENO) close(fd);
-                
+                write(STDOUT_FILENO, fullpath, strlen(fullpath));
+                write(STDOUT_FILENO, "\n", 1);
                 return 0;
             }
         }
@@ -372,7 +348,53 @@ int run_builtin(Command *cmd)
         return EXIT_FAILURE;
     }
 
-    return -1; // not builtin
+    return EXIT_FAILURE;
+}
+
+void apply_redirection(Pipeline *p, Command *cmd, int interactive, int in_fd, int pipefd[2], int index, int input_redirect) {
+    // redirect input of a pipe command to the previous pipe command
+    if (in_fd != STDIN_FILENO) {
+        int fd2 = dup2(in_fd, STDIN_FILENO);
+        if (fd2 == -1) perror("dup2");
+    }
+
+    // if batch mode, input is from "/dev/null"
+    if (!interactive && in_fd == STDIN_FILENO && !cmd->input_file) {
+        int devnull = open("/dev/null", O_RDONLY);
+        if (devnull < 0) { perror("open"); exit(1); }
+        int fd2 = dup2(devnull, STDIN_FILENO);
+        if (fd2 == -1) perror("dup2");
+        close(devnull);
+    }
+
+    // redirect output to the next command in the pipe if not the last command
+    if (index < p->num_commands - 1) {
+        int fd2 = dup2(pipefd[1], STDOUT_FILENO);
+        if (fd2 == -1) perror("dup2");
+        close(pipefd[0]);
+        close(pipefd[1]);
+    }
+
+    // redirect the input to the specified input file
+    if (input_redirect && cmd->input_file) {
+        int fd = open(cmd->input_file, O_RDONLY);
+        if (fd < 0) { 
+            perror("open"); 
+            exit(1); 
+        }
+        int fd2 = dup2(fd, STDIN_FILENO);
+        if (fd2 == -1) perror("dup2");
+        close(fd);
+    }
+
+    // open (and create if necessary) the output file for redirection
+    if (cmd->output_file) {
+        int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
+        if (fd < 0) { perror("open"); exit(1); }
+        int fd2 = dup2(fd, STDOUT_FILENO);
+        if (fd2 == -1) perror("dup2");
+        close(fd);
+    }
 }
 
 int execute_pipeline(Pipeline *p, int *builtin, int interactive)
@@ -381,6 +403,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
     int pipefd[2];
     pid_t pids[p->num_commands];
     int status = 0;
+    int saw_exit = 0;
 
     for (int i = 0; i < p->num_commands; i++) pids[i] = -1;
 
@@ -388,6 +411,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 
         Command *cmd = &p->commands[i];
 
+        // create a pipe between each pair of adjacent commands
         if (i < p->num_commands - 1) {
             if (pipe(pipefd) < 0) {
                 perror("pipe");
@@ -401,16 +425,15 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
             strcmp(cmd->argv[0], "pwd") == 0 ||
             strcmp(cmd->argv[0], "which") == 0)) {
             
-            if (strcmp(cmd->argv[0], "exit") == 0 || strcmp(cmd->argv[0], "cd") == 0) {
+            if (strcmp(cmd->argv[0], "exit") == 0) {
+                saw_exit = 1;
+                pids[i] = -1;
+            } else if(strcmp(cmd->argv[0], "cd") == 0) { 
                 *builtin = 1;
                 pids[i] = -1;
                 status = run_builtin(cmd);
-
-                if (status == EXIT_STATUS) {
-                    if (in_fd != STDIN_FILENO) close(in_fd);
-                    return EXIT_STATUS;
-                }
             } else if (strcmp(cmd->argv[0], "pwd") == 0 || strcmp(cmd->argv[0], "which") == 0) {
+                // create a child task to process pwd or which for pipes and redirection
                 pid_t pid = fork();
                 if (pid == -1) {
                     perror("fork");
@@ -419,34 +442,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 
                 if (pid == 0) {
                     signal(SIGINT, SIG_DFL);
-
-                    if (in_fd != STDIN_FILENO) {
-                        int fd2 = dup2(in_fd, STDIN_FILENO);
-                        if (fd2 == -1) perror("dup2");
-                    }
-
-                    if (!interactive && in_fd == STDIN_FILENO && !cmd->input_file) {
-                        int devnull = open("/dev/null", O_RDONLY);
-                        if (devnull < 0) { perror("open"); exit(1); }
-                        int fd2 = dup2(devnull, STDIN_FILENO);
-                        if (fd2 == -1) perror("dup2");
-                        close(devnull);
-                    }
-
-                    if (i < p->num_commands - 1) {
-                        int fd2 = dup2(pipefd[1], STDOUT_FILENO);
-                        if (fd2 == -1) perror("dup2");
-                        close(pipefd[0]);
-                        close(pipefd[1]);
-                    }
-                    // redirection
-                    if (cmd->output_file) {
-                        int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
-                        if (fd < 0) { perror("open"); exit(1); }
-                        int fd2 = dup2(fd, STDOUT_FILENO);
-                        if (fd2 == -1) perror("dup2");
-                        close(fd);
-                    }
+                    apply_redirection(p, cmd, interactive, in_fd, pipefd, i, 0);
                     int result = run_builtin(cmd);
                     exit(result);
                 }
@@ -460,6 +456,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
                 }
             }
         } else {
+            // create a child process for any other general command not built in for pipes and redirection
             pid_t pid = fork();
             if (pid == -1) {
                 perror("fork");
@@ -469,47 +466,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 
             if (pid == 0) {
                 signal(SIGINT, SIG_DFL);
-                if (in_fd != STDIN_FILENO) {
-                    int fd2 = dup2(in_fd, STDIN_FILENO);
-                    if (fd2 == -1) perror("dup2");
-                }
-
-                if (!interactive && in_fd == STDIN_FILENO && !cmd->input_file) {
-                    int devnull = open("/dev/null", O_RDONLY);
-                    if (devnull < 0) { perror("open"); exit(1); }
-                    dup2(devnull, STDIN_FILENO);
-                    close(devnull);
-                }
-
-
-                if (i < p->num_commands - 1) {
-                    int fd2 = dup2(pipefd[1], STDOUT_FILENO);
-                    if (fd2 == -1) perror("dup2");
-                    close(pipefd[0]);
-                    close(pipefd[1]);
-                }
-
-                if (cmd->input_file) {
-                    int fd = open(cmd->input_file, O_RDONLY);
-                    if (fd < 0) { 
-                        perror("open"); 
-                        exit(1); 
-                    }
-                    int fd2 = dup2(fd, STDIN_FILENO);
-                    if (fd2 == -1) perror("dup2");
-                    close(fd);
-                }
-
-                if (cmd->output_file) {
-                    int fd = open(cmd->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0640);
-                    if (fd < 0) { 
-                        perror("open"); 
-                        exit(1); 
-                    }
-                    int fd2 = dup2(fd, STDOUT_FILENO);
-                    if (fd2 == -1) perror("dup2");
-                    close(fd);
-                }
+                apply_redirection(p, cmd, interactive, in_fd, pipefd, i, 1);
 
                 if(cmd->argv && cmd->argv[0] && cmd->argv[0][0] == '/') {
                     execv(cmd->argv[0], cmd->argv);
@@ -518,7 +475,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 
                     char fullpath[4 * BUFSIZE];
 
-                    for (int i = 0; i < 3; i++) {
+                    for (int i = 0; i < 3; i++) { // check every path from paths[] to find and execute the specified command
                         strcpy(fullpath, paths[i]);
                         strcat(fullpath, cmd->argv[0]);
 
@@ -544,6 +501,7 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
 
     if (in_fd != STDIN_FILENO) close(in_fd);
 
+    // wait for all child processes made to be finished before printing the parent status based on a successful or failed command
     for (int i = 0; i < p->num_commands; i++) {
         if (pids[i] == -1) continue; 
 
@@ -552,6 +510,10 @@ int execute_pipeline(Pipeline *p, int *builtin, int interactive)
         if (i == p->num_commands - 1) {
             status = s;
         }
+    }
+
+    if (saw_exit) {
+        return EXIT_STATUS;
     }
        
     return status;
@@ -614,7 +576,7 @@ void input_loop(int fd, int interactive) {
                 if (pipeline.num_commands > 0) {
                     int status = execute_pipeline(&pipeline, &builtin, interactive);
 
-                    if (status == EXIT_STATUS) {
+                    if (status == EXIT_STATUS) { // 
                         write(STDOUT_FILENO, "mysh: exiting\n", 14);
                         pipeline_free(&pipeline);
                         return;

@@ -4,13 +4,16 @@ Zahir worked on:
 1. input_loop(): reads raw bytes from either standard input or a file descriptor using read(). Accumulates bytes into a command buffer until a newline
 is detected, at which point the complete command is passed to the parser function. Handles partial reads across multiple read() calls, oversized commands,
 and unterminated input at EOF. Supports both interactive and batch modes via an interactive flag in main().
+
 2. parse(): recieved a null-terminated command string and constructs a Pipeline strucct through two stages. In the first stage, the command string is
 tokenized into individual strings, respecting whitespace boundaries and discarding comments beginning with '#'. In the second stage, tokens are
 semantically interpreted. Normal tokens are added to the current command's argument list, < and > tokens trigger input and output redirection, and
 | tokens separate commands in a pipeline. Each command is represented as a Command struct containing a null-terminated argv array and optional 
 input/output filenames. This is all to prepare data for execution in the stages to come.
+
 3. command.c: defines the Command and Pipeline data structures used to represent parsed shell commands.
 4. arraylist.c: dynamic array of string used througout the shell for building arguement lists and token collections.
+
 
 Brandon worked on:
 1. expand_wildcard(): checks whether tokens collected from parse() contain *. If * is not contained, then the token collected is added toe the arraylist 
@@ -18,40 +21,53 @@ normally. If * is contained, the first check is to find the directory name of wh
 directory name token. Then, the characters before and after the * are marked as prefix and suffix respectively. The directory is traversed to find if any file 
 names match the listed prefix and suffix provided. If a  match is found, it is added to another arraylist, which is then sorted in alphabetical order and added 
 to the provided arraylist in the expand_wildcard parameter.
+
 2. run_builtin(): checks whether a given command is a builtin command to the shell such as exit, cd, pwd, or which, and runs the command according to its function.
 If the command is exit, an EXIT_STATUS macro is returned to indicate that the shell should terminate. If the command is cd, the path is either the second argument 
 given, or the home path using getenv("HOME") if no other argument is specified. The command chdir() is used to change the path according to cd. If the command is pwd, 
 getcwd() is used to get the current working directory path name, and the output file of the command is checked in order to write (and create a new output file if necessary) 
 the path name to the correct output. If the command is which, the paths {"/usr/local/bin/", "/usr/bin/", "/bin/"} and the command argument are checked using access() to 
 determine whether the argument is executable and writes this specified executable path to the specified output file.
+
 3. execute_pipeline(): processes a pipeline of commands given based on interactive and builtin flags. Every command is iterated through with a for loop, and a pipe is made using 
 pipe() if the command is not the last command in the pipeline. Based on if the command was a builtin, exit and cd are ran as expected using run_builtin(), but pwd and which have
-child processes created using fork() and then file descriptors are duplicated and redirected using dup2 to redirect input and output accordingly before using run_builtin(). If the
-shell is not in interactive mode, the input is set to /dev/null. If the command was not a builtin, then the same fork() and dup2() process was repeated like with pwd and which.
-If the give argument command was a path, execv() was called directly using that path. If not, the paths {"/usr/local/bin/", "/usr/bin/", "/bin/"} and the command argument are 
-checked using access() and execv() is called. The appropiate signal handlers are also called to indicate success or failure, and the pid of every child process is
-recorded. Before the parent process is finished, every child process is waited for using waitpid(), and then the appropiate status number is returned. 
+child processes created using fork() and then file descriptors are duplicated and redirected using dup2 to redirect input and output (by the helper method apply_redirection()) 
+before using run_builtin(). If the shell is not in interactive mode, the input is set to /dev/null. If the command was not a builtin, then the same fork() and dup2() process was 
+repeated like with pwd and which. If the give argument command was a path, execv() was called directly using that path. If not, the paths {"/usr/local/bin/", "/usr/bin/", "/bin/"} 
+and the command argument are  checked using access() and execv() is called. The appropiate signal handlers are also called to indicate success or failure, and the pid of every 
+child process is recorded. Before the parent process is finished, every child process is waited for using waitpid(), and then the appropiate status number is returned. 
+
 4. print_exit_status(): prints the appropiate exit or signal status if a waited child is exited normally or terminated due to an uncaught signal. WIFEXITED(status) and 
 WEXITSTATUS(status) were used to check if a waited child exited normally and its corresponding status code to be outputted respectively. WIFSIGNALED(status) and 
 strsignal(WTERMSIG(status)) were used to check if an uncaught signal terminated the child process and its signal name to be outputted respectively.
+
 5. print_prompt(): prints ~ in place of the home path and $ for each line in the interactive mode of the shell.
 
 Both partners also worked on debugging each other's parts and edited methods as needed to make sure all methods worked together as expected.
 
 Test Plan:
+    Provided Test Files: test1.sh, test2.sh, test3.sh, test4.sh
 
     Batch Mode:
         run './mysh test1.sh' for test cases involving basic commands, built-ins, pipelines, and comment handling
         run './mysh test2.sh' for test cases involving redirection and wildcards within the current working directory
+        run './mysh test3.sh' for test cases involving wildcards in the wild_test directory
+        run './mysh test4.sh' for test cases involving more basic commands, built-ins, pipelines, redirection, comment handling, and exit handling
 
-    Interative Mode:
-        use commands in test1.sh and test2.sh and paste them manually into the interactive shell
+    Interactive Mode:
+        use commands in test1.sh, test2.sh, test3.sh, and test4.sh and paste them manually into the interactive shell
 
+        special exit pipe handling test commands:
+        sleep 2 | exit                                          -> shell sleeps for 2 seconds, and then exits the shell
+        exit | sleep 2                                          -> same as previous (pipe order for exit does not matter)
+        echo I am still printed > test_exit_pipe.txt | exit     -> outputs "I am still printed" in a text file before exitting the shell
+        rm test_exit_pipe.txt | exit                            -> remove output file (if it exists) before exitting the shell
+ 
     All test cases cover majority of the edge cases expected to be handled per the writeup:
         - basic command like echo, ls, and absolute path (bin/echo) confirm the shell runs standard programs and resolves explicit paths
         - error handling is showcased by properly detecting and reporting invalid commands without crashing
-        - built in commands like pwd, cs, and which are tested for expected behavior
+        - built in commands like pwd, cs, and which are tested for expected behavior and outputted 
         - pipelines like 'ls | wc -l' verify valid pipe creation and data flow
-        - wildcard expansion patterns such as *.c and *.h test prper glob expansion
+        - wildcard expansion patterns such as *.c, *.h, foo*bar, and wild_test/*.txt test proper glob expansion and ignore hidden files
         - comments are ignored by the shell
         - exit properly terminates after prior commands are executed
