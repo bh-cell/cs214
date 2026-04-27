@@ -144,7 +144,7 @@ void handle_who(int fd, char *target) {
 
     get_name_by_fd(fd, sender);
 
-    if (strcmp(target, "#all|") == 0) {
+    if (strcmp(target, "#all") == 0) {
         char body[65536] = "";
 
         for (int i = 0; i < MAX_CLIENTS; i++) {
@@ -243,7 +243,14 @@ void *client_handler(void *arg) {
             handle_set(client_fd, status);
         }
         else if (strcmp(msg.type, "WHO") == 0) {
-            handle_who(client_fd, msg.body);
+            char* who = msg.body;
+            size_t len = strlen(who);
+
+            if (len > 0 && who[len - 1] == '|') {
+                who[len - 1] = '\0';
+            }
+
+            handle_who(client_fd, who);
         }
         else if (strcmp(msg.type, "MSG") == 0) {
             char recipient[64];
