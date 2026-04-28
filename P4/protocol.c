@@ -46,9 +46,9 @@ int parse_message(const char *raw, ParsedMessage *msg) {
 
     // BODY (INCLUDES FINAL '|')
     const char *body_start = p3 + 1;
-    size_t blen = end - body_start + 1; 
-
-    if (blen >= MAX_BODY) return 0;
+    size_t blen = (size_t) msg->body_len;
+    
+    if (blen == 0 || blen >= MAX_BODY) return 0;
 
     memcpy(msg->body, body_start, blen);
     msg->body[blen] = '\0';
@@ -94,7 +94,7 @@ int valid_name(const char *name) {
     int len = strlen(name);
     if (len < 1 || len > 32) return 0;
 
-    for (int i = 0; i < len - 1; i++) {
+    for (int i = 0; i < len; i++) {
         char c = name[i];
         if(!(isalnum(c) || c == '-' || c == '_' )) return 0;
     }

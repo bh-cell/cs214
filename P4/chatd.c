@@ -21,6 +21,7 @@
 pthread_mutex_t user_lock = PTHREAD_MUTEX_INITIALIZER;
 
 void get_name_by_fd(int fd, char *name_out);
+void send_fatal_err(int fd, int code, const char *desc);
 void handle_nam(int fd, char *name);
 void handle_set(int fd, char *status);
 void handle_msg(int fd, char *recipient, char *text);
@@ -36,6 +37,15 @@ void get_name_by_fd(int fd, char *name_out) {
     }
 
     strcpy(name_out, "");
+}
+
+void send_fatal_err(int fd, int code, const char *explanation) {
+    char errbuf[256];
+    build_err(errbuf, code, explanation);
+    write(fd, errbuf, strlen(errbuf));
+    write(fd, "\n", 1);
+    remove_user(fd);
+    close(fd);
 }
 
 void handle_nam(int fd, char *name) {
@@ -87,7 +97,7 @@ void handle_set(int fd, char *status) {
                 if (users[i].active) {
                     build_msg(out, "#all", "#all", announce);
                     write(users[i].fd, out, strlen(out));
-                    write(fd, "\n", 1);
+                    write(users[i].fd, "\n", 1);
                 }
             }
         }
@@ -114,7 +124,7 @@ void handle_msg(int fd, char *recipient, char *text) {
             if (users[i].active) {
                 build_msg(out, sender, "#all", text);
                 write(users[i].fd, out, strlen(out));
-                write(fd, "\n", 1);
+                write(users[i].fd, "\n", 1);
             }
         }
     }
@@ -129,7 +139,7 @@ void handle_msg(int fd, char *recipient, char *text) {
         else {
             build_msg(out, sender, recipient, text);
             write(users[idx].fd, out, strlen(out));
-            write(fd, "\n", 1);
+            write(users[idx].fd, "\n", 1);
         }
     }
 
@@ -200,25 +210,114 @@ void *client_handler(void *arg) {
     int client_fd = *(int *)arg;
     free(arg);
 
-    char buffer[1024];
-
     while(1) {
-        memset(buffer, 0, sizeof(buffer));
+        char header[64];
+        int hlen = 0;
+        int pipes = 0;
 
-        int n = read(client_fd, buffer, sizeof(buffer) - 1);
-        if (n <= 0) {
-            close(client_fd);
+        // building header by reading one byte at a time until we get 3 pipes
+        while (pipes < 3) {
+            if (hlen >= sizeof(header) - 1) {
+                send_fatal_err(client_fd, 0, "Unreadable");
+                return NULL;
+            }
+            
+            char c;
+            int n = read(client_fd, &c, 1);
+            if (n <= 0) {
+                remove_user(client_fd);
+                close(client_fd);
+                return NULL;
+            }
+            if (c == '\n' || c == '\r') continue;
+
+            header[hlen++] = c;
+
+            // checking for proper formatting prior to body
+            if (c == '|') {
+                pipes++;
+
+                if (pipes == 1 && !(hlen == 2 && header[0] == '1')) {
+                    send_fatal_err(client_fd, 0, "Unreadable");
+                    return NULL;
+                }
+
+                if (pipes == 2) {
+                    int tlen = hlen - 3;
+                    if (tlen != 3) {
+                        send_fatal_err(client_fd, 0, "Unreadable");
+                        return NULL;
+                    }
+
+                    for (int i = 2; i < 2 + tlen; i++) {
+                        if (!isupper(header[i])) {
+                            send_fatal_err(client_fd, 0, "Unreadable");
+                            return NULL;
+                        }
+                    }
+                }
+
+                if (pipes == 3) {
+                    int VERS_CODE_LEN = 6;
+                    for (int i = VERS_CODE_LEN; i < hlen - 1; i++) {
+                        if (!isdigit(header[i])) {
+                            send_fatal_err(client_fd, 0, "Unreadable");
+                            return NULL;
+                        }
+                    }
+                }
+            }
+        }
+
+        header[hlen] = '\0';
+
+        // extracting body_len
+        int body_len = -1;
+
+        char *p1 = strchr(header, '|');
+        char *p2 = p1 ? strchr(p1 + 1, '|') : NULL;
+        char *p3 = p2 ? strchr(p2 + 1, '|') : NULL;
+        if (!p1 || !p2 || !p3) {
+            send_fatal_err(client_fd, 0, "Unreadable");
             return NULL;
         }
 
-        buffer[n] = '\0';   
-        ParsedMessage msg;
 
-        if (!parse_message(buffer, &msg)) {
-            char errbuf[256];
-            build_err(errbuf, 0, "Unreadable");
-            write(client_fd, errbuf, strlen(errbuf));
-            close(client_fd);
+        body_len = atoi(p2 + 1);
+
+        if (body_len < 0 || body_len >= MAX_BODY) {
+            send_fatal_err(client_fd, 0, "Unreadable");
+            return NULL;
+        }
+
+        char body[MAX_BODY];
+        int total = 0;
+        while (total < body_len) {
+            int n = read(client_fd, body + total, body_len - total);
+            if (n <= 0) {
+                remove_user(client_fd);
+                close(client_fd);
+                return NULL;
+            }
+            total += n;
+        }
+        body[body_len] = '\0';
+
+        // checks that message has trailing pipe
+        if (body_len > 0 && body[body_len - 1] != '|') {
+            send_fatal_err(client_fd, 0, "Unreadable");
+            return NULL;
+        }
+
+
+        
+        // reassembling full message to parse
+        char full[64 + MAX_BODY];
+        snprintf(full, sizeof(full), "%s%s", header, body);
+
+        ParsedMessage msg;
+        if (!parse_message(full, &msg)) {
+            send_fatal_err(client_fd, 0, "Unreadable");
             return NULL;
         }
 
@@ -232,43 +331,53 @@ void *client_handler(void *arg) {
 
             handle_nam(client_fd, name);
         }
-        else if (strcmp(msg.type, "SET") == 0) {
-            char* status = msg.body;
-            size_t len = strlen(status);
-
-            if (len > 0 && status[len - 1] == '|') {
-                status[len - 1] = '\0';
-            }
-
-            handle_set(client_fd, status);
-        }
-        else if (strcmp(msg.type, "WHO") == 0) {
-            char* who = msg.body;
-            size_t len = strlen(who);
-
-            if (len > 0 && who[len - 1] == '|') {
-                who[len - 1] = '\0';
-            }
-
-            handle_who(client_fd, who);
-        }
-        else if (strcmp(msg.type, "MSG") == 0) {
-            char recipient[64];
-            char text[256];
-
-            if (!parse_msg_body(msg.body, recipient, text)) {
+        else {
+            char sender[MAX_NAME_LEN];
+            get_name_by_fd(client_fd, sender);
+            if (strlen(sender) == 0) {
                 char errbuf[256];
-                build_err(errbuf, 0, "Unreadable");
+                build_err(errbuf, 5, "Other error");
                 write(client_fd, errbuf, strlen(errbuf));
+                write(client_fd, "\n", 1);
                 continue;
             }
 
-            handle_msg(client_fd, recipient, text);
-        }
-        else {
-            char errbuf[256];
-            build_err(errbuf, 0, "Unreadable");
-            write(client_fd, errbuf, strlen(errbuf));
+
+            if (strcmp(msg.type, "SET") == 0) {
+                char* status = msg.body;
+                size_t len = strlen(status);
+
+                if (len > 0 && status[len - 1] == '|') {
+                    status[len - 1] = '\0';
+                }
+
+                handle_set(client_fd, status);
+            } 
+            else if (strcmp(msg.type, "WHO") == 0) {
+                char* who = msg.body;
+                size_t len = strlen(who);
+
+                if (len > 0 && who[len - 1] == '|') {
+                    who[len - 1] = '\0';
+                }
+
+                handle_who(client_fd, who);
+            }
+            else if (strcmp(msg.type, "MSG") == 0) {
+                char recipient[64];
+                char text[256];
+
+                if (!parse_msg_body(msg.body, recipient, text)) {
+                    send_fatal_err(client_fd, 0, "Unreadable");
+                    return NULL;
+                }
+
+                handle_msg(client_fd, recipient, text);
+            }
+            else {
+                send_fatal_err(client_fd, 0, "Unreadable");
+                return NULL;
+            }
         }
     }
 }
