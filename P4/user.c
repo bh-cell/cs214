@@ -1,11 +1,25 @@
 #include <string.h>
 #include "user.h"
+#include <ctype.h>
 
 User users[MAX_CLIENTS];
 
+void toLowerCase(char *str) {
+    for (int i = 0; str[i] != '\0'; i++) {
+        str[i] = tolower((unsigned char)str[i]);
+    }
+}
+
 int find_user(const char *name) {
+    
     for(int i = 0; i < MAX_CLIENTS; i++) {
-        if(users[i].active && strcmp(users[i].name, name) == 0) return i;
+        char temp1[MAX_NAME_LEN];
+        strcpy(temp1, users[i].name);
+        char temp2[MAX_NAME_LEN];
+        strcpy(temp2, name);
+        toLowerCase(temp1);
+        toLowerCase(temp2);
+        if(users[i].active && strcmp(temp1, temp2) == 0) return i;
     }
 
     return -1;

@@ -51,8 +51,14 @@ void handle_nam(int fd, char *name) {
     char out[BUFSIZE];
     pthread_mutex_lock(&user_lock);
 
-    if (!valid_name(name)) {
+    int check = valid_name(name);
+
+    if (check == -1) {
         build_err(out, 3, "Illegal character");
+        write(fd, out, strlen(out));
+    }
+    else if(check == 0) {
+        build_err(out, 4, "Too long");
         write(fd, out, strlen(out));
     }
     else if (find_user(name) != -1) {
@@ -74,8 +80,14 @@ void handle_set(int fd, char *status) {
 
     pthread_mutex_lock(&user_lock);
 
-    if (!valid_status(status)) {
+    int check = valid_status(status);
+
+    if (check == -1) {
         build_err(out, 3, "Illegal character");
+        write(fd, out, strlen(out));
+    }
+    else if (check == 0) {
+        build_err(out, 4, "Too long");
         write(fd, out, strlen(out));
     }
     else {
@@ -107,8 +119,12 @@ void handle_msg(int fd, char *recipient, char *text) {
 
     get_name_by_fd(fd, sender);
 
-    if (!valid_chat_message(text)) {
+    if (valid_chat_message(text) == -1) {
         build_err(out, 3, "Illegal character");
+        write(fd, out, strlen(out));
+    }
+    else if (valid_chat_message(text) == 0) {
+        build_err(out, 4, "Too long");
         write(fd, out, strlen(out));
     }
     else if (strcmp(recipient, "#all") == 0) {

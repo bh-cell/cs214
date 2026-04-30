@@ -90,39 +90,39 @@ void build_err(char *out, int code, const char *explanation) {
     sprintf(out, "1|ERR|%d|%d|%s|", body_len, code, explanation);
 }
 
-int valid_name(const char *name) {
+int valid_name(const char *name) { // -1 if illegal character, 0 if too long, 1 if valid
     int len = strlen(name);
     if (len < 1 || len > 32) return 0;
 
     for (int i = 0; i < len; i++) {
         char c = name[i];
-        if(!(isalnum(c) || c == '-' || c == '_' )) return 0;
+        if(!(isalnum(c) || c == '-' || c == '_' )) return -1;
     }
     
     return 1;
 }
 
-int valid_status(const char *status) {
+int valid_status(const char *status) { // -1 if illegal character, 0 if too long, 1 if valid
     int len = strlen(status);
     if (len > 64) return 0;
 
     for (int i = 0; i < len; i++) {
         if (status[i] < 32 || status[i] > 126) {
-            return 0;
+            return -1;
         }
     }
     return 1;
 }
 
 
-int valid_chat_message(const char *msg) {
+int valid_chat_message(const char *msg) { // -1 if illegal character, 0 if too long, 1 if valid
     int len = strlen(msg);
 
     if (len < 1 || len > 80) return 0;
 
     for (int i = 0; i < len; i++) {
         if (msg[i] < 32 || msg[i] > 126) {
-            return 0;
+            return -1;
         }
     }
 
