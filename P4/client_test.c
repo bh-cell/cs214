@@ -124,12 +124,10 @@ void send_loop(void) {
 
     while (1) {
         if (fgets(input, sizeof(input), stdin) == NULL) {
-            // stdin closed, disconnect
             close(sock_fd);
             exit(0);
         }
 
-        // strip trailing newline
         int len = strlen(input);
         if (len > 0 && input[len - 1] == '\n') input[len - 1] = '\0';
         if (strlen(input) == 0) continue;
