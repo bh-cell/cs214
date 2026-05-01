@@ -32,8 +32,14 @@ Now add a third user to test private messages and #all type messages appropiatel
                                                                                                                             >> nc localhost <port number>
                                                                                                                             >> 1|SET|17|Smiling politely|
                                                                                                                             << 1|ERR|14|5|Other error|
+                                                                                                                            >> 1|MSG|20||#all|Hello, world!|
+                                                                                                                            << 1|ERR|14|5|Other error|
+                                                                                                                            >> 1|WHO|6|Alice|
+                                                                                                                            << 1|ERR|14|5|Other error|
                                                                                                                             >> 1|NAM|52|TOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO LONGGGGGGGGGGGGGG|
                                                                                                                             << 1|ERR|11|4|Too long|
+                                                                                                                            >> 1|NAM|1||
+                                                                                                                            << 1|ERR|14|5|Other error|
                                                                                                                             >> 1|NAM|6|Carol|
                                                                                                                             << 1|MSG|32|#all|Carol|Welcome to the chat!|
 >> 1|MSG|32||Alice|Private message to Alice|                    << 1|MSG|35|Bob|Alice|Private message to Alice|
@@ -48,6 +54,8 @@ Now add a third user to test private messages and #all type messages appropiatel
                                                                                                                             << 1|ERR|11|4|Too long|
                                                                                                                             >> 1|MSG|11||What|Who?|
                                                                                                                             << 1|ERR|20|2|Unknown recipient|
+                                                                                                                            >> 1|MSG|7||#all||
+                                                                                                                            << 1|ERR|14|5|Other error|
                                                                                                                             >> 1|SET|20|I was here first€| (€ is 3 bytes)
                                                                                                                             << 1|ERR|20|3|Illegal character|
 
@@ -81,8 +89,14 @@ Recv  39 [1|MSG|30|#all|Bob|Welcome to the chat!|]
                                                                   Recv  41 [1|MSG|32|#all|Alice|Welcome to the chat!|]
                                                                                                                                     Sent  26 [1|SET|17|Smiling politely|]
                                                                                                                                     Recv  23 [1|ERR|14|5|Other error|]
+                                                                                                                                    Sent  29 [1|MSG|20||#all|Hello, world!|]
+                                                                                                                                    Recv  23 [1|ERR|14|5|Other error|]
+                                                                                                                                    Sent  14 [1|WHO|6|Alice|]
+                                                                                                                                    Recv  23 [1|ERR|14|5|Other error|]
                                                                                                                                     Sent  61 [1|NAM|52|TOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO LONGGGGGGGGGGGGGG|]
                                                                                                                                     Recv  20 [1|ERR|11|4|Too long|]
+                                                                                                                                    Sent   9 [1|NAM|1||]
+                                                                                                                                    Recv  23 [1|ERR|14|5|Other error|]
                                                                                                                                     Sent  14 [1|NAM|6|Carol|]
                                                                                                                                     Recv  41 [1|MSG|32|#all|Carol|Welcome to the chat!|]
 Sent  26 [1|SET|17|Smiling politely|]
@@ -104,12 +118,15 @@ Recv  51 [1|MSG|42|#all|#all|Alice is now "I was here first"|]    Recv  51 [1|MS
                                                                                                                                     Recv  29 [1|ERR|20|2|Unknown recipient|]
                                                                                                                                     Sent  29 [1|SET|20|I was here first€|]    (€ is represented as <E2><82><AC>)
                                                                                                                                     Recv  29 [1|ERR|20|3|Illegal character|]
+                                                                                                                                    Sent  15 [1|MSG|7||#all||]
+                                                                                                                                    Recv  23 [1|ERR|14|5|Other error|]
 Sent  14 [1|WHO|6|Alice|]
 Recv  42 [1|MSG|33|#all|Bob|Alice: I was here first|]
 Sent  14 [1|WHO|6|Carol|]
 Recv  28 [1|MSG|19|#all|Bob|No status|]
 Sent  13 [1|WHO|5|#all|]
 Recv  70 [1|MSG|61|#all|Bob|Bob: Smiling politely^JAlice: I was here first^JCarol|]
+
 
 The above commands do the same tests as the netcat commands, but they are performed in ./raw instead.
 The same inputs used to test for the expected error code 0 in netcat were also used for tests in ./raw.

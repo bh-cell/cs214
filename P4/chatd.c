@@ -55,25 +55,40 @@ void handle_nam(int fd, char *name) {
 
     if (check == -1) {
         build_err(out, 3, "Illegal character");
-        write(fd, out, strlen(out));
+
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     } 
     else if(check == 0) {
         if(strlen(name) == 0) {
             build_err(out, 5, "Other error");
-            write(fd, out, strlen(out));
         } else {
             build_err(out, 4, "Too long");
-            write(fd, out, strlen(out));
+        }
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
         }
     }
     else if (find_user(name) != -1) {
         build_err(out, 1, "Name in use");
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
     else {
         add_user(fd, name);
         build_msg(out, "#all", name, "Welcome to the chat!");
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
 
     pthread_mutex_unlock(&user_lock);
@@ -89,11 +104,19 @@ void handle_set(int fd, char *status) {
 
     if (check == -1) {
         build_err(out, 3, "Illegal character");
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
     else if (check == 0) {
         build_err(out, 4, "Too long");
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
     else {
         get_name_by_fd(fd, username);
@@ -107,7 +130,11 @@ void handle_set(int fd, char *status) {
             for (int i = 0; i < MAX_CLIENTS; i++) {
                 if (users[i].active) {
                     build_msg(out, "#all", "#all", announce);
-                    write(users[i].fd, out, strlen(out));
+
+                    if(write(users[i].fd, out, strlen(out)) <= 0) {
+                        remove_user(users[i].fd);
+                        close(users[i].fd);
+                    }
                 }
             }
         }
@@ -126,22 +153,33 @@ void handle_msg(int fd, char *recipient, char *text) {
 
     if (valid_chat_message(text) == -1) {
         build_err(out, 3, "Illegal character");
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
     else if (valid_chat_message(text) == 0) {
         if(strlen(text) == 0) {
             build_err(out, 5, "Other error");
-            write(fd, out, strlen(out));
         } else {
             build_err(out, 4, "Too long");
-            write(fd, out, strlen(out));
+        }
+
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
         }
     }
     else if (strcmp(recipient, "#all") == 0) {
         for (int i = 0; i < MAX_CLIENTS; i++) {
             if (users[i].active) {
                 build_msg(out, sender, "#all", text);
-                write(users[i].fd, out, strlen(out));
+                
+                if(write(fd, out, strlen(out)) <= 0) {
+                    remove_user(fd);
+                    close(fd);
+                }
             }
         }
     }
@@ -150,11 +188,19 @@ void handle_msg(int fd, char *recipient, char *text) {
 
         if (idx == -1) {
             build_err(out, 2, "Unknown recipient");
-            write(fd, out, strlen(out));
+            
+            if(write(fd, out, strlen(out)) <= 0) {
+                remove_user(fd);
+                close(fd);
+            }
         }
         else {
             build_msg(out, sender, recipient, text);
-            write(users[idx].fd, out, strlen(out));
+            
+            if(write(fd, out, strlen(out)) <= 0) {
+                remove_user(fd);
+                close(fd);
+            }
         }
     }
 
@@ -191,14 +237,22 @@ void handle_who(int fd, char *target) {
         }
 
         build_msg(out, "#all", sender, body);
-        write(fd, out, strlen(out));
+        
+        if(write(fd, out, strlen(out)) <= 0) {
+            remove_user(fd);
+            close(fd);
+        }
     }
     else {
         int idx = find_user(target);
 
         if (idx == -1) {
             build_err(out, 2, "Unknown recipient");
-            write(fd, out, strlen(out));
+            
+            if(write(fd, out, strlen(out)) <= 0) {
+                remove_user(fd);
+                close(fd);
+            }
         }
         else {
             char body[256];
@@ -211,7 +265,11 @@ void handle_who(int fd, char *target) {
             }
 
             build_msg(out, "#all", sender, body);
-            write(fd, out, strlen(out));
+            
+            if(write(fd, out, strlen(out)) <= 0) {
+                remove_user(fd);
+                close(fd);
+            }
         }
     }
 
@@ -349,8 +407,13 @@ void *client_handler(void *arg) {
             if (strlen(sender) == 0) {
                 char errbuf[256];
                 build_err(errbuf, 5, "Other error");
-                write(client_fd, errbuf, strlen(errbuf));
-                continue;
+                if(write(client_fd, errbuf, strlen(errbuf)) <= 0) {
+                    remove_user(client_fd);
+                    close(client_fd);
+                }
+                else {
+                    continue;
+                }
             }
 
 
@@ -399,14 +462,14 @@ int main (int argc, char **argv) {
         exit(1);
     }
 
-    int port = atoi(argv[1]);
+    int port = atoi(argv[1]); // convert port number from args 
 
     if(port < 1 || port > 65535){
         fprintf(stderr, "Invalid port\n");
         return EXIT_FAILURE;
     }
 
-    int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    int server_fd = socket(AF_INET, SOCK_STREAM, 0); // create a streaming socket using IPv4/TCP
     if (server_fd < 0) {
         perror("socket");
         exit(1);
@@ -414,16 +477,16 @@ int main (int argc, char **argv) {
 
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = INADDR_ANY;
+    addr.sin_family = AF_INET; // IPv4
+    addr.sin_port = htons(port); // Host to Network Short: converts host byte order to TCP/IP network byte order (big endian)
+    addr.sin_addr.s_addr = INADDR_ANY; // 0.0.0.0: used with bind to indicate a socket should listen for packets on all available network interfaces
 
-    if (bind(server_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+    if (bind(server_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) { // associate the socket with a port on the host using bind()
         perror("bind");
         exit(1);
     }
 
-    if (listen(server_fd, MAX_CLIENTS) < 0) {
+    if (listen(server_fd, MAX_CLIENTS) < 0) { // listen for incoming connection request using listen() (with max number of MAX_CLIENTS unanswered requests)
         perror("listen");
         exit(1);
     }
@@ -434,9 +497,9 @@ int main (int argc, char **argv) {
         struct sockaddr_in client_addr;
         socklen_t len = sizeof(client_addr);
 
-        int client_fd = accept(server_fd, (struct sockaddr *)&client_addr, &len); 
+        int client_fd = accept(server_fd, (struct sockaddr *)&client_addr, &len); // receive and accept connection requests using accept() and return new socket fd for connection
 
-        if (client_fd < 0) {
+        if (client_fd < 0) { 
             perror("accept");
             continue;
         }
@@ -447,7 +510,7 @@ int main (int argc, char **argv) {
         *pclient = client_fd;
 
         pthread_t tid;
-        pthread_create(&tid, NULL, client_handler, pclient);
+        pthread_create(&tid, NULL, client_handler, pclient); // createa a thread for each client to run client_handlers concurrently
         pthread_detach(tid);
     }
 
