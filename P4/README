@@ -1,0 +1,118 @@
+Brandon Huang (bh626) and Zahir Rivas (zr131)
+
+The chat server was implemented first by establishing a port and socket, and then using bind and listen to
+prepare for client connections. Then, the server accepts incoming connections and creates a thread for each
+client to manage the various message types from each client.
+
+Two classes, protocol and user, were made to add, remove, and store user information for all connected to the 
+server; parse and format raw messages; and check for valid names, statuses, and messages. Then, each message type,
+error statuses, reading bytes from the clients, and proper message format was checked and handled in chatd. A mutex
+lock was used to prevent data races and ensure mutual exclusion for thread access regarding accessing and changing 
+user information and sending the appropiate, timely messages in the server.
+
+The testing plan involved the following:
+
+After starting the server, two new terminals were opened and netcat (nc localhost <port number>) was used to add two users. 
+The testing plan involved the commands from each terminal in the following order where >> represents input and << represents 
+the expected output. Note netcat does not format new lines for every single output.
+
+Terminal 1                                                      Terminal 2
+>> nc localhost <port number>                                   >> nc localhost <port number>
+>> 1|NAM|4|Bob| 
+<< 1|MSG|30|#all|Bob|Welcome to the chat!|
+                                                                >> 1|NAM|4|Bob|
+                                                                << 1|ERR|14|1|Name in use|
+                                                                >> 1|NAM|6|Alice|
+                                                                << 1|MSG|32|#all|Alice|Welcome to the chat!|
+>> 1|SET|17|Smiling politely|
+<< 1|MSG|40|#all|#all|Bob is now "Smiling politely"|            << 1|MSG|40|#all|#all|Bob is now "Smiling politely"|
+
+Now add a third user to test private messages and #all type messages appropiately.
+                                                                                                                            Terminal 3
+                                                                                                                            >> nc localhost <port number>
+                                                                                                                            >> 1|SET|17|Smiling politely|
+                                                                                                                            << 1|ERR|14|5|Other error|
+                                                                                                                            >> 1|NAM|52|TOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO LONGGGGGGGGGGGGGG|
+                                                                                                                            << 1|ERR|11|4|Too long|
+                                                                                                                            >> 1|NAM|6|Carol|
+                                                                                                                            << 1|MSG|32|#all|Carol|Welcome to the chat!|
+>> 1|MSG|32||Alice|Private message to Alice|                    << 1|MSG|35|Bob|Alice|Private message to Alice|
+>> 1|MSG|20||#all|Hello, world!|                                << 1|MSG|23|Bob|#all|Hello, world!|                         << 1|MSG|23|Bob|#all|Hello, world!|
+>> 1|WHO|6|Alice|
+<< 1|MSG|19|#all|Bob|No status|
+                                                                >> 1|SET|17|I was here first|
+<< 1|MSG|42|#all|#all|Alice is now "I was here first"|          << 1|MSG|42|#all|#all|Alice is now "I was here first"|      << 1|MSG|42|#all|#all|Alice is now "I was here first"|
+                                                                                                                            >> 1|SET|116|This message is way too long This message is way too long This message is way too long This message is way too long|
+                                                                                                                            << 1|ERR|11|4|Too long|
+                                                                                                                            >> 1|MSG|123||Alice|This message is way too long This message is way too long This message is way too long This message is way too long|
+                                                                                                                            << 1|ERR|11|4|Too long|
+                                                                                                                            >> 1|MSG|11||What|Who?|
+                                                                                                                            << 1|ERR|20|2|Unknown recipient|
+                                                                                                                            >> 1|SET|20|I was here first€| (€ is 3 bytes)
+                                                                                                                            << 1|ERR|20|3|Illegal character|
+
+>> 1|WHO|6|Alice|
+<< 1|MSG|33|#all|Bob|Alice: I was here first|
+>> 1|WHO|6|Carol|
+<< 1|MSG|19|#all|Bob|No status|
+>> 1|WHO|5|#all|
+<< 1|MSG|61|#all|Bob|Bob: Smiling politely
+   Alice: I was here first
+   Carol|
+
+The following input messages above test that all message types NAM, SET, WHO, and MSG work as intended 
+and send messages to the corresponding users. This also checks for error codes 1, 2, 3, 4, and 5.
+
+The following inputs below were tested and expected to return error code 0.
+1|NAM|3|Bob|
+0|NAM|4|Bob|
+0|HAWEGAWEG|4|Bob|
+1|NAM|3|Bob
+
+Three terminals were also made and ./raw <host> <port> from the provided test clients was used to add three users. The following
+commands below were used for testing in a similar format as netcat testing with sent and recv <number of bytes> instead of >> and <<.
+
+Terminal 1                                                        Terminal 2                                                       Terminal 3
+Sent  12 [1|NAM|4|Bob|]
+Recv  39 [1|MSG|30|#all|Bob|Welcome to the chat!|]
+                                                                  Sent  12 [1|NAM|4|Bob|]
+                                                                  Recv  23 [1|ERR|14|1|Name in use|]
+                                                                  Sent  14 [1|NAM|6|Alice|]
+                                                                  Recv  41 [1|MSG|32|#all|Alice|Welcome to the chat!|]
+                                                                                                                                    Sent  26 [1|SET|17|Smiling politely|]
+                                                                                                                                    Recv  23 [1|ERR|14|5|Other error|]
+                                                                                                                                    Sent  61 [1|NAM|52|TOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO LONGGGGGGGGGGGGGG|]
+                                                                                                                                    Recv  20 [1|ERR|11|4|Too long|]
+                                                                                                                                    Sent  14 [1|NAM|6|Carol|]
+                                                                                                                                    Recv  41 [1|MSG|32|#all|Carol|Welcome to the chat!|]
+Sent  26 [1|SET|17|Smiling politely|]
+Recv  49 [1|MSG|40|#all|#all|Bob is now "Smiling politely"|]      Recv  49 [1|MSG|40|#all|#all|Bob is now "Smiling politely"|]      Recv  49 [1|MSG|40|#all|#all|Bob is now "Smiling politely"|]
+Sent  41 [1|MSG|32||Alice|Private message to Alice|]              Recv  44 [1|MSG|35|Bob|Alice|Private message to Alice|]                                                                                                                                                                                                                                    
+
+Sent  29 [1|MSG|20||#all|Hello, world!|]
+Recv  32 [1|MSG|23|Bob|#all|Hello, world!|]                       Recv  32 [1|MSG|23|Bob|#all|Hello, world!|]                       Recv  32 [1|MSG|23|Bob|#all|Hello, world!|] 
+
+Sent  14 [1|WHO|6|Alice|]
+Recv  28 [1|MSG|19|#all|Bob|No status|]
+                                                                  Sent  26 [1|SET|17|I was here first|]
+Recv  51 [1|MSG|42|#all|#all|Alice is now "I was here first"|]    Recv  51 [1|MSG|42|#all|#all|Alice is now "I was here first"|]    Recv  51 [1|MSG|42|#all|#all|Alice is now "I was here first"|]
+                                                                                                                                    Sent 126 [1|SET|116|This message is way too long This message is way too long This message is way too long This message is way too long|]
+                                                                                                                                    Recv  20 [1|ERR|11|4|Too long|]
+                                                                                                                                    Sent 133 [1|MSG|123||Alice|This message is way too long This message is way too long This message is way too long This message is way too long|]
+                                                                                                                                    Recv  20 [1|ERR|11|4|Too long|]
+                                                                                                                                    Sent  20 [1|MSG|11||What|Who?|]
+                                                                                                                                    Recv  29 [1|ERR|20|2|Unknown recipient|]
+                                                                                                                                    Sent  29 [1|SET|20|I was here first€|]    (€ is represented as <E2><82><AC>)
+                                                                                                                                    Recv  29 [1|ERR|20|3|Illegal character|]
+Sent  14 [1|WHO|6|Alice|]
+Recv  42 [1|MSG|33|#all|Bob|Alice: I was here first|]
+Sent  14 [1|WHO|6|Carol|]
+Recv  28 [1|MSG|19|#all|Bob|No status|]
+Sent  13 [1|WHO|5|#all|]
+Recv  70 [1|MSG|61|#all|Bob|Bob: Smiling politely^JAlice: I was here first^JCarol|]
+
+The above commands do the same tests as the netcat commands, but they are performed in ./raw instead.
+The same inputs used to test for the expected error code 0 in netcat were also used for tests in ./raw.
+
+
+
