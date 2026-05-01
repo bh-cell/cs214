@@ -116,3 +116,70 @@ The same inputs used to test for the expected error code 0 in netcat were also u
 
 
 
+
+
+
+
+The testing plan below follows the same test cases as the ones above, but are tested using ./client and ./client_test (our personal test client).
+To note: both ./client and ./client_test use the same commands to set names, send messages (privately or to everyone), set status, and query statuses (of individuals or the whole chat).
+
+
+Terminal 1                                         Terminal 2
+./client Bob <localhost> <port>                                   
+Welcome to the chat!                               ./client Bob <localhost> <port>
+                                                   Name in use
+                                                   ./client Alice <localhost> <port>
+                                                      Welcome to the chat!
+/Smiling politely
+Bob is now "Smiling politely"                         Bob is now "Smiling politely"
+
+
+Now adding another client to the chat:
+Note: errors where users are able to call SET, WHO, or send MSG are naturally not allowed when using client or client_test
+      because the name of the user must be passed as an arugement in order to connect to the chat initially. Similar to above,
+      if a user attempts to connect to the port with a name that is already in use, the client will send error 1 and fail to connect
+
+                                                                                                      Terminal 3:
+                                                                                                      ./client Dave <localhost> <port>
+                                                                                                         Welcome to the chat!
+@Alice private message to Alice
+   To Alice: private message to Alice                 From Bob: private message to Alice
+Hello, world!
+Bob: Hello, world!                                    Bob: Hello, world!                              Bob: Hello, world!
+?Alice
+   No status
+                                                   /eating food                                       
+   Alice is now "eating food"                         Alice is now "eating food"                         Alice is now "eating food"
+                                                                                                      This message is way too long This message is way too long This message is way too long This message is way too long
+                                                                                                         Too long
+                                                                                                      @Alice This message is way too long This message is way too long This message is way too long This message is way too long
+                                                                                                         Too long
+                                                                                                      ?Jake
+                                                                                                         Unknown recipient
+                                                                                                      I was here first€
+                                                                                                         Illegal character
+
+?Alice
+   Alice: eating food
+?Dave
+   No status
+?
+   Bob: Smiling politely
+   Alice: eating food
+   Dave
+
+
+
+
+
+The following input messages above test that all message types NAM, SET, WHO, and MSG work as intended 
+and send messages to the corresponding users. This also checks for error codes 1, 2, 3, and 4.
+
+Inputs that result in error code 0 are generally not possible when using client or client_test because the client
+forces the user to enter valid commands only.
+
+Reminder: the same tests that were ran on ./client can be be ran on ./client_test using the same commands and format
+
+
+
+
