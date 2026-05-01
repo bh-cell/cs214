@@ -90,7 +90,7 @@ void build_err(char *out, int code, const char *explanation) {
     sprintf(out, "1|ERR|%d|%d|%s|", body_len, code, explanation);
 }
 
-int valid_name(const char *name) { // -1 if illegal character, 0 if too long, 1 if valid
+int valid_name(const char *name) { // -1 if illegal character, 0 if too long or short, 1 if valid
     int len = strlen(name);
     if (len < 1 || len > 32) return 0;
 
@@ -102,7 +102,7 @@ int valid_name(const char *name) { // -1 if illegal character, 0 if too long, 1 
     return 1;
 }
 
-int valid_status(const char *status) { // -1 if illegal character, 0 if too long, 1 if valid
+int valid_status(const char *status) { // -1 if illegal character, 0 if too long or short, 1 if valid
     int len = strlen(status);
     if (len > 64) return 0;
 
@@ -115,7 +115,7 @@ int valid_status(const char *status) { // -1 if illegal character, 0 if too long
 }
 
 
-int valid_chat_message(const char *msg) { // -1 if illegal character, 0 if too long, 1 if valid
+int valid_chat_message(const char *msg) { // -1 if illegal character, 0 if too long or short, 1 if valid
     int len = strlen(msg);
 
     if (len < 1 || len > 80) return 0;

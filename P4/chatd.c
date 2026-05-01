@@ -56,10 +56,15 @@ void handle_nam(int fd, char *name) {
     if (check == -1) {
         build_err(out, 3, "Illegal character");
         write(fd, out, strlen(out));
-    }
+    } 
     else if(check == 0) {
-        build_err(out, 4, "Too long");
-        write(fd, out, strlen(out));
+        if(strlen(name) == 0) {
+            build_err(out, 5, "Other error");
+            write(fd, out, strlen(out));
+        } else {
+            build_err(out, 4, "Too long");
+            write(fd, out, strlen(out));
+        }
     }
     else if (find_user(name) != -1) {
         build_err(out, 1, "Name in use");
@@ -124,8 +129,13 @@ void handle_msg(int fd, char *recipient, char *text) {
         write(fd, out, strlen(out));
     }
     else if (valid_chat_message(text) == 0) {
-        build_err(out, 4, "Too long");
-        write(fd, out, strlen(out));
+        if(strlen(text) == 0) {
+            build_err(out, 5, "Other error");
+            write(fd, out, strlen(out));
+        } else {
+            build_err(out, 4, "Too long");
+            write(fd, out, strlen(out));
+        }
     }
     else if (strcmp(recipient, "#all") == 0) {
         for (int i = 0; i < MAX_CLIENTS; i++) {
