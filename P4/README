@@ -153,7 +153,7 @@ Bob is now "Smiling politely"                         Bob is now "Smiling polite
 
 Now adding another client to the chat:
 Note: errors where users are able to call SET, WHO, or send MSG are naturally not allowed when using client or client_test
-      because the name of the user must be passed as an arugement in order to connect to the chat initially. Similar to above,
+      because the name of the user must be passed as an argument in order to connect to the chat initially. Similar to above,
       if a user attempts to connect to the port with a name that is already in use, the client will send error 1 and fail to connect
 
                                                                                                       Terminal 3:
