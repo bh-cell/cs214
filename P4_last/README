@@ -1,0 +1,280 @@
+============================================================
+CS214 Project IV – Nimd
+============================================================
+
+Names and NetIDs
+------------------------------------------------------------
+Name: [Yinuo Zheng]
+NetID: [yz1618]
+
+Name: [Yile Cai]
+NetID: [yc1603]
+
+============================================================
+File Descriptions
+============================================================
+
+nimd.c
+------------------------------------------------------------
+This is the main entry point of the project. It sets up the
+listening socket using the port number provided on the command
+line, waits for clients to connect, and matches players into
+games. Once two players are ready, nimd.c starts a match by
+invoking the match module. It essentially acts as the “front
+desk” of the server—accepting connections, organizing matches,
+and printing simple logs to assist with debugging.
+
+protocol.c
+------------------------------------------------------------
+This file handles all functionality related to the Nim Game
+Protocol (NGP). Because the protocol format is strict,
+protocol.c performs message parsing, verifies message lengths
+and field counts, and detects framing errors. It also builds
+and sends properly formatted NGP messages to clients. Other
+modules rely on protocol.c to enforce correct formatting and
+protocol compliance.
+
+game.c
+------------------------------------------------------------
+This file implements the core Nim game logic. It initializes
+the five piles (1, 3, 5, 7, 9), validates whether a MOVE is
+legal, updates the board after a valid move, and determines
+when the game is over. It also converts the board state into a
+string such as "1 3 5 7 9" for transmission through the
+protocol. game.c contains all Nim-specific rules, while the
+rest of the system simply calls its functions.
+
+match.c
+------------------------------------------------------------
+This file controls one complete game session between two
+players. It follows the message flow from the project
+specification: receiving OPEN, sending WAIT, sending NAME when
+both players are matched, and executing the PLAY → MOVE cycle
+until the game ends. It detects invalid moves and disconnects
+and sends the appropriate FAIL or OVER messages. In the
+concurrent version of the server, each match runs in its own
+child process.
+
+player.c
+------------------------------------------------------------
+This file manages all player-related global state. It maintains
+the list of active players and the FIFO waiting queue. It
+provides helper functions to register and unregister players,
+enqueue and dequeue from the waiting queue, check whether a
+name is already playing, and find a Player structure by file
+descriptor. Both nimd.c and match.c use this module to keep
+track of which sockets belong to which players and what state
+they are in.
+
+protocol.h, game.h, match.h, and player.h
+------------------------------------------------------------
+These header files contain the corresponding structure,
+constant, and function declarations for protocol.c, game.c,
+match.c, and player.c.
+
+
+============================================================
+Client Message Expectations
+============================================================
+
+According to the project specification, the server does not
+receive raw user input such as pile numbers or stone counts.
+All client actions must be encoded as valid NGP messages before
+being sent to the server. The only valid client messages are
+OPEN and MOVE, each conforming to the strict framing and field
+rules defined by the NGP.
+
+The server relies entirely on protocol.c to validate and parse
+these messages; it never processes unstructured text or numeric
+input from clients.
+
+
+============================================================
+Design Overview
+============================================================
+
+This project implements nimd, a TCP-based server that manages
+multiplayer Nim games using the Nim Game Protocol (NGP). The
+server accepts client connections, processes OPEN requests,
+matches players into games, and manages gameplay until a winner
+is determined.
+
+Our implementation fully supports:
+- Single-game mode
+- Concurrent games via fork()
+- Extra Credit: asynchronous message handling using select()
+
+Major Components:
+- nimd.c      : main server, matching logic, forking
+- match.c     : run one game session between two clients
+- game.c      : Nim rules and board operations
+- protocol.c  : message framing, parsing, and encoding
+- player.c    : waiting queue and active players list
+
+Notes
+------------------------------------------------------------
+- When a player is waiting in the queue and a new player
+  connects with a valid OPEN, the new player is matched
+  immediately. In this case, the server does not send WAIT to
+  the second player; both players receive NAME and the match
+  begins at once.
+
+- When no players are waiting, the server sends WAIT to the
+  newly connected player and places them in the waiting queue.
+  They will remain there until another valid OPEN arrives.
+
+- The FAIL 22 Already Playing error is generated only when the
+  name belongs to a player currently engaged in an active game.
+  Players in the waiting queue are not considered “playing” and
+  therefore do not trigger FAIL 22. A name that is waiting may
+  legally connect again without causing this error, according to
+  the project rules.
+
+- A client in WAIT state performs no game-related actions. The
+  server expects no MOVE messages from a waiting client, and
+  the client must simply wait until it receives NAME to begin
+  the game.
+
+- A name previously used in any ongoing match cannot be reused
+  to start a new connection. The server enforces uniqueness of
+  player names while a game involving that name is active.
+
+============================================================
+Test Plan
+============================================================
+
+The following test categories were used to verify correctness,
+protocol compliance, concurrency behavior, and error handling.
+Tests focus on observable behavior rather than specific raw
+message sequences.
+
+1. Normal Gameplay
+------------------------------------------------------------
+Goal: Ensure that a legal game runs from OPEN through NAME,
+PLAY, MOVE, and finally OVER.
+
+Checks:
+- Both players receive correct NAME and PLAY messages.
+- Legal moves update the board correctly.
+- Game ends with a correct OVER message identifying the winner.
+- Server closes connections after OVER.
+
+
+2. Invalid Pile and Quantity (FAIL 32 and FAIL 33)
+------------------------------------------------------------
+Goal: Validate in-game error handling for illegal MOVE inputs.
+
+Checks:
+- Out-of-range pile indices produce FAIL 32.
+- Invalid quantities (<=0, too large, or non-numeric) produce
+  FAIL 33.
+- After these failures, the connection stays open, the board
+  does not change, and the same player retains the turn.
+
+
+3. Name and OPEN-related Errors
+------------------------------------------------------------
+Goal: Confirm correct enforcement of player identity rules.
+
+Checks:
+- Player names longer than allowed length produce FAIL 21 and
+  the server closes the connection.
+- Opening a connection using a name already in an active match
+  produces FAIL 22 and disconnects.
+- Sending OPEN more than once on the same connection produces
+  FAIL 23 and disconnects.
+
+
+4. MOVE Before Allowed (FAIL 24)
+------------------------------------------------------------
+Goal: Ensure that a MOVE cannot be sent before a game begins.
+
+Checks:
+- MOVE before OPEN results in FAIL 24 and disconnect.
+- MOVE after OPEN but before being matched also results in
+  FAIL 24 and disconnect.
+
+
+5. Disconnect Handling (Forfeit)
+------------------------------------------------------------
+Goal: Verify correct behavior when one player disconnects during
+an active game.
+
+Checks:
+- If a player disconnects while the opponent is waiting to
+  move, the opponent receives OVER indicating a forfeit win.
+- Server logs the event and terminates the match cleanly.
+
+
+6. Concurrency (100-Point Requirement)
+------------------------------------------------------------
+Goal: Ensure that multiple matches can run simultaneously
+without interference.
+
+Checks:
+- Independent games do not share state or mix PLAY/MOVE
+  messages.
+- Each pair of players proceeds through NAME, PLAY, MOVE, and
+  OVER independently.
+- The server continues accepting new connections while existing
+  matches run.
+
+
+7. Extra Credit: Impatient Player (FAIL 31)
+------------------------------------------------------------
+Goal: Verify asynchronous message handling.
+
+Checks:
+- A player sending MOVE when it is not their turn receives
+  FAIL 31.
+- The turn and board state remain unchanged.
+- Server continues the match without interruption.
+
+This test plan covers the required behaviors, error conditions,
+and concurrency guarantees specified in the assignment.
+
+
+
+============================================================
+Features Implemented
+============================================================
+
+- Full NGP protocol implementation (encoding and decoding)
+- Full error code support: 10, 21, 22, 23, 24, 31, 32, 33
+- FIFO waiting queue
+- Active player state tracking
+- Single-game support
+- Concurrent games using fork()
+- Extra credit: asynchronous MOVE handling
+- Forfeit detection through disconnection events
+
+
+============================================================
+Compilation and Execution
+============================================================
+
+To compile:
+    make
+
+To run the server:
+    ./nimd <port>
+
+Example:
+    ./nimd 5000
+
+
+============================================================
+Known Issues and Limitations
+============================================================
+
+- Parent process closes fds immediately after forking; child
+  owns game sockets. This is expected behavior, but must be
+  kept consistent.
+- IPv6 is not currently supported.
+- Server does not attempt recovery after framing errors, as
+  specified by the project description.
+
+
+============================================================
+End of README
+============================================================
