@@ -176,7 +176,7 @@ void handle_msg(int fd, char *recipient, char *text) {
             if (users[i].active) {
                 build_msg(out, sender, "#all", text);
                 
-                if(write(fd, out, strlen(out)) <= 0) {
+                if(write(users[i].fd, out, strlen(out)) <= 0) {
                     remove_user(fd);
                     close(fd);
                 }
@@ -197,7 +197,7 @@ void handle_msg(int fd, char *recipient, char *text) {
         else {
             build_msg(out, sender, recipient, text);
             
-            if(write(fd, out, strlen(out)) <= 0) {
+            if(write(users[idx].fd, out, strlen(out)) <= 0) {
                 remove_user(fd);
                 close(fd);
             }
